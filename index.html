@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cờ cá ngựa 3D - bản Custom</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #2b1d16; font: 15px "Segoe UI", sans-serif; color: #fff3d0; }
+    canvas { display: block; touch-action: none; }
+    .panel { position: fixed; background: rgba(35, 22, 14, 0.86); border: 1px solid #d9b25f; border-radius: 10px; padding: 10px 12px; }
+    #setup { left: 12px; top: 12px; display: grid; grid-template-columns: auto auto; gap: 5px 10px; align-items: center; }
+    #setup button, #edition { grid-column: 1 / -1; }
+    #edition { font-size: 12px; text-align: center; opacity: 0.8; }
+    #play { right: 12px; bottom: 12px; width: 230px; text-align: center; }
+    #turn { font-weight: 700; padding: 4px; border-radius: 6px; }
+    #turn[data-color=red] { background: #a3292b; }
+    #turn[data-color=blue] { background: #1f62a0; }
+    #turn[data-color=yellow] { background: #a87310; }
+    #turn[data-color=green] { background: #2f7f47; }
+    button, select { font: inherit; color: #2b1d16; background: #f4deac; border: 1px solid #8a6a35; border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+    #roll { width: 100%; padding: 10px; font-weight: 700; margin-top: 4px; }
+    #dice { display: flex; justify-content: center; gap: 10px; margin: 8px 0; min-height: 58px; }
+    .chip { width: 58px; height: 58px; background-size: cover; border: 3px solid transparent; }
+    .chip[hidden] { display: none; }
+    .chip.on { border-color: #fff27a; box-shadow: 0 0 10px #fff27a; }
+    .chip:disabled { filter: grayscale(0.7) brightness(0.7); cursor: default; box-shadow: none; }
+    #message { min-height: 40px; }
+    details { font-size: 13px; text-align: left; margin-top: 6px; }
+    @media (max-width: 700px) {
+      #setup { font-size: 12px; gap: 3px 6px; padding: 6px; }
+      #play { left: 12px; width: auto; }
+    }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div class="panel" id="setup">
+    <label for="p-red">Đỏ</label>
+    <select id="p-red"><option value="human" selected>Người</option><option value="ai">Máy</option><option value="off">Nghỉ</option></select>
+    <label for="p-blue">Xanh dương</label>
+    <select id="p-blue"><option value="human">Người</option><option value="ai" selected>Máy</option><option value="off">Nghỉ</option></select>
+    <label for="p-yellow">Vàng</label>
+    <select id="p-yellow"><option value="human">Người</option><option value="ai" selected>Máy</option><option value="off">Nghỉ</option></select>
+    <label for="p-green">Xanh lá</label>
+    <select id="p-green"><option value="human">Người</option><option value="ai" selected>Máy</option><option value="off">Nghỉ</option></select>
+    <button id="new">Chơi mới</button>
+    <div id="edition">Cờ cá ngựa 3D · bản Custom</div>
+  </div>
+  <div class="panel" id="play">
+    <div id="turn"></div>
+    <div id="dice"></div>
+    <button id="roll">🎲 Đổ xúc xắc</button>
+    <div id="message"></div>
+    <details>
+      <summary>Luật</summary>
+      Bản Custom: vòng đi 60 ô (dài hơn bàn cờ thường), đi ngược chiều kim đồng hồ.<br>
+      Ra quân khi có viên ra 6; khi đó được đổ tiếp.<br>
+      Mỗi viên dùng riêng, cho cùng một quân hoặc hai quân.<br>
+      Không nhảy qua quân khác. Đi đúng ô có quân đối phương thì đá về chuồng.<br>
+      Đi hết vòng tới ô tròn số 1 của màu mình rồi lên các ô 2-6; xếp đủ 3-4-5-6 là thắng.<br>
+      Đổi Người/Máy/Nghỉ có hiệu lực từ ván mới.
+    </details>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

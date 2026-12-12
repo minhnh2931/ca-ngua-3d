@@ -1,0 +1,53 @@
+// node ca-ngua/test_rules.mjs
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const src = readFileSync(new URL('./rules.js', import.meta.url), 'utf8');
+const R = await import('data:text/javascript,' + encodeURIComponent(src));
+
+const tips = [0, 1, 2, 3].map((c) => R.cellOf(c, R.TIP));
+assert.deepEqual(tips, [0, 45, 30, 15]);
+for (let c = 0; c < 4; c++) assert.equal(R.cellOf(c, 0), (tips[c] + R.START) % 60);
+assert.deepEqual([0, 3, 2, 1].map(R.nextColor), [3, 2, 1, 0]);
+
+const s = R.createState();
+assert.equal(R.legalMoves(s, 0, [3, 5]).length, 0, 'cannot leave the yard without a 6');
+assert.equal(R.legalMoves(s, 0, [4, 4]).length, 0, 'a double is not enough');
+assert.ok(R.legalMoves(s, 0, [2, 6]).every((m) => m.die === 6), 'only the 6 brings a horse out');
+assert.ok(R.isLucky([6, 2]) && !R.isLucky([4, 4]));
+s.pos[0][0] = 0;
+s.pos[0][1] = 3;
+assert.equal(R.moveFor(s, 0, 0, 5), null, 'cannot jump over a horse');
+s.pos[1][0] = 0; // blue start = red progress 45
+s.pos[0][2] = 40;
+assert.deepEqual(R.moveFor(s, 0, 2, 5).kick, { color: 1, horse: 0 });
+
+let seed = 7;
+const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
+const die = () => 1 + Math.floor(rnd() * 6);
+let kicks = 0;
+for (let game = 0; game < 200; game++) {
+  const state = R.createState();
+  let color = 0, turns = 0, winner = null;
+  while (winner === null) {
+    assert.ok(++turns < 20000, 'game must end');
+    const roll = [die(), die()];
+    const lucky = R.isLucky(roll);
+    const dice = [...roll];
+    while (dice.length) {
+      const moves = R.legalMoves(state, color, dice);
+      if (!moves.length) break;
+      const m = R.chooseMove(moves);
+      if (m.kick) kicks++;
+      R.applyMove(state, m);
+      dice.splice(m.dieIndex, 1);
+      const cells = [];
+      state.pos.forEach((horses, c) => horses.forEach((p) => p >= 0 && cells.push(String(R.cellOf(c, p)))));
+      assert.equal(new Set(cells).size, cells.length, 'two horses on one cell');
+      if (R.hasWon(state, color)) { winner = color; break; }
+    }
+    if (!lucky) color = R.nextColor(color);
+  }
+}
+assert.ok(kicks > 0);
+console.log('rules OK, kicks in 200 games:', kicks);
