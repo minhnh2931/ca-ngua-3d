@@ -28,8 +28,14 @@
     #message { min-height: 40px; }
     details { font-size: 13px; text-align: left; margin-top: 6px; }
     @media (max-width: 700px) {
-      #setup { font-size: 12px; gap: 3px 6px; padding: 6px; }
-      #play { left: 12px; width: auto; }
+      /* two players per row, so the panels stay clear of the board */
+      #setup { right: 8px; left: 8px; top: 8px; grid-template-columns: auto 1fr auto 1fr; gap: 4px 8px; padding: 6px 8px; font-size: 12px; }
+      #edition { display: none; }
+      #play { left: 8px; right: 8px; bottom: 8px; width: auto; padding: 6px 10px; }
+      #roll { padding: 8px; }
+      #dice { margin: 4px 0; min-height: 0; }
+      .chip { width: 48px; height: 48px; }
+      #message { min-height: 0; }
     }
   </style>
   <script type="importmap">
