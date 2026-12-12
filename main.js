@@ -210,8 +210,8 @@ function newGame(seats) {
 // a click (not a camera drag) on a horse moves it
 const moveOfHorse = (horse) => {
   if (phase !== 'pick' || !mine(turn) || !horse || horse.color !== turn) return null;
-  const mine = moves.filter((m) => m.horse === horse.index);
-  return mine.find((m) => m.die === dice[chosenDie]) ?? mine[0] ?? null;
+  const choices = moves.filter((m) => m.horse === horse.index);
+  return choices.find((m) => m.die === dice[chosenDie]) ?? choices[0] ?? null;
 };
 let down = null;
 $('view').addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
