@@ -5,9 +5,12 @@ import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('./rules.js', import.meta.url), 'utf8');
 const R = await import('data:text/javascript,' + encodeURIComponent(src));
 
+for (const variant of ['goc', 'custom']) {
+R.setVariant(variant);
 const tips = [0, 1, 2, 3].map((c) => R.cellOf(c, R.TIP));
-assert.deepEqual(tips, [0, 45, 30, 15]);
-for (let c = 0; c < 4; c++) assert.equal(R.cellOf(c, 0), (tips[c] + R.START) % 60);
+const quarter = R.RING_SIZE / 4;
+assert.deepEqual(tips, [0, 3, 2, 1].map((i) => i * quarter));
+for (let c = 0; c < 4; c++) assert.equal(R.cellOf(c, 0), (tips[c] + R.START) % R.RING_SIZE);
 assert.deepEqual([0, 3, 2, 1].map(R.nextColor), [3, 2, 1, 0]);
 
 const s = R.createState();
@@ -18,8 +21,8 @@ assert.ok(R.isLucky([6, 2]) && !R.isLucky([4, 4]));
 s.pos[0][0] = 0;
 s.pos[0][1] = 3;
 assert.equal(R.moveFor(s, 0, 0, 5), null, 'cannot jump over a horse');
-s.pos[1][0] = 0; // blue start = red progress 45
-s.pos[0][2] = 40;
+s.pos[1][0] = 0; // blue starts three quarters of the ring after red
+s.pos[0][2] = 3 * quarter - 5;
 assert.deepEqual(R.moveFor(s, 0, 2, 5).kick, { color: 1, horse: 0 });
 
 let seed = 7;
@@ -50,4 +53,5 @@ for (let game = 0; game < 200; game++) {
   }
 }
 assert.ok(kicks > 0);
-console.log('rules OK, kicks in 200 games:', kicks);
+console.log(variant, 'OK, kicks in 200 games:', kicks);
+}

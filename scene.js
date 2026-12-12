@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { COLORS, YARD, LAST, TIP, cellOf } from './rules.js';
-import { BOARD_SIZE, TINT, ART_OFFSET, cellPosition, yardSpot } from './board.js';
+import { COLORS, YARD, LAST, TIP, RING_SIZE, cellOf } from './rules.js';
+import { BOARD_SIZE, TINT, ART_OFFSET, cellPosition, yardSpot, drawClassicBoard } from './board.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const HEAD_H = 1.15;
@@ -18,7 +18,7 @@ const FACE_NORMALS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [
 const easeInOut = (t) => t * t * (3 - 2 * t);
 const lerp = THREE.MathUtils.lerp;
 
-export function createScene(canvas, { manual = false } = {}) {
+export function createScene(canvas, { manual = false, classic = true } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: manual });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -58,7 +58,19 @@ export function createScene(canvas, { manual = false } = {}) {
   const slab = new THREE.Mesh(new RoundedBoxGeometry(BOARD_SIZE + 0.3, 0.6, BOARD_SIZE + 0.3, 3, 0.18), new THREE.MeshStandardMaterial({ color: '#7a5228', roughness: 0.5 }));
   slab.position.y = -0.32;
   slab.castShadow = slab.receiveShadow = true;
-  const art = texture(new URL('./assets/board.jpg', import.meta.url).href);
+  const painted = new URL('./assets/board.jpg', import.meta.url).href;
+  let art;
+  if (classic) { // the traditional track is drawn over the art once it has loaded
+    art = new THREE.CanvasTexture(document.createElement('canvas'));
+    art.colorSpace = THREE.SRGBColorSpace;
+    art.anisotropy = 8;
+    loading.push(new THREE.ImageLoader().loadAsync(painted).then((image) => {
+      art.image = drawClassicBoard(image);
+      art.needsUpdate = true;
+    }));
+  } else {
+    art = texture(painted);
+  }
   const face = new THREE.Mesh(new THREE.PlaneGeometry(BOARD_SIZE, BOARD_SIZE), new THREE.MeshStandardMaterial({ map: art, roughness: 0.85 }));
   face.position.set(ART_OFFSET[0], 0, ART_OFFSET[1]);
   face.rotation.x = -Math.PI / 2;
@@ -373,7 +385,7 @@ export function createScene(canvas, { manual = false } = {}) {
       return;
     }
     // leaving the yard kicks in from the ring cell just behind the start
-    const [bx, bz] = cellPosition((cellOf(color, 0) + 59) % 60);
+    const [bx, bz] = cellPosition((cellOf(color, 0) + RING_SIZE - 1) % RING_SIZE);
     const before = from === YARD ? new THREE.Vector3(bx, 0, bz) : spotOf(color, index, to - 1);
     const dir = target.clone().sub(before).setY(0).normalize();
     const victim = horses[hit.color][hit.horse];

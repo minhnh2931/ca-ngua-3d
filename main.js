@@ -1,15 +1,27 @@
 // Turn flow and HUD. URL: ?players=human,ai,ai,off &manual=1 (the clock only moves via window.game.advance).
-import { COLORS, NAMES, nextColor, createState, isLucky, legalMoves, applyMove, hasWon, chooseMove } from './rules.js';
+import { COLORS, NAMES, setVariant, nextColor, createState, isLucky, legalMoves, applyMove, hasWon, chooseMove } from './rules.js';
 import { createScene } from './scene.js';
 
 const params = new URLSearchParams(location.search);
 const manual = params.get('manual') === '1';
 const $ = (id) => document.getElementById(id);
-const scene = createScene($('view'), { manual });
+const variant = params.get('ban') === 'custom' ? 'custom' : 'goc';
+setVariant(variant);
+const scene = createScene($('view'), { manual, classic: variant === 'goc' });
 
 const selects = COLORS.map((color) => $(`p-${color}`));
 const preset = params.get('players')?.split(',');
 if (preset) selects.forEach((s, i) => { if (['human', 'ai', 'off'].includes(preset[i])) s.value = preset[i]; });
+
+$('variant').value = variant;
+document.querySelectorAll('[data-ban]').forEach((el) => { el.hidden = el.dataset.ban !== variant; });
+document.title = `Cờ cá ngựa 3D - ${variant === 'goc' ? 'Nguyên bản' : 'bản Custom'}`;
+$('variant').onchange = () => { // another board means another track, so start over
+  const next = new URLSearchParams(location.search);
+  next.set('ban', $('variant').value);
+  next.set('players', selects.map((s) => s.value).join(','));
+  location.search = next;
+};
 
 let state, turn, dice, lucky, chosenDie, moves, phase, gameId = 0, forced = null;
 let kinds = [];
