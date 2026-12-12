@@ -10,7 +10,8 @@ Chọn bản ở góc trên trái (hoặc thêm `?ban=custom` vào link):
 Cả hai đi ngược chiều kim đồng hồ.
 
 - 2 xúc xắc, mỗi viên đi riêng.
-- Ra quân khi có viên ra 6; khi đó được đổ tiếp.
+- Ra quân bằng viên ra 6. Viên nào ra 6 thì lắc lại riêng viên đó.
+- Quân đang đứng ở cửa chuồng của mình: ô đó không tính bước, không cản và không bị đá.
 - Không nhảy qua quân khác. Đi đúng ô có quân đối phương thì đá về chuồng.
 - Đi hết vòng rồi lên chuồng; xếp đủ ô 3-4-5-6 là thắng.
 - Mỗi màu chọn Người, Máy hoặc Nghỉ. Nhiều người chơi chung một màn hình.

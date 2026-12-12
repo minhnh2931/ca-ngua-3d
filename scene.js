@@ -369,15 +369,15 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
 
   /** Animate one rules move; the caller updates the state afterwards. */
   async function playMove(move) {
-    const { color, horse: index, from, to, kick: hit } = move;
+    const { color, horse: index, from, to, path, kick: hit } = move;
     const horse = horses[color][index];
     const target = spotOf(color, index, to);
-    const last = hit ? to - 1 : to; // a kicker stops one cell short to wind up
-    for (let p = from === YARD ? to : from + 1; p < to; p++) {
+    const short = path[path.length - 2]; // a kicker stops one cell short to wind up
+    for (const p of path.slice(0, -1)) {
       const next = spotOf(color, index, p);
       await hop(horse, next, 0.55, 0.22);
       faceForward(color, index, p);
-      if (p < last || !hit) { dust(next, 0.12); await squash(horse, 0.12); }
+      if (!hit || p !== short) { dust(next, 0.12); await squash(horse, 0.12); }
     }
     if (!hit) {
       await land(horse, target, from === YARD ? 0.8 : 0.55);
@@ -386,7 +386,7 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
     }
     // leaving the yard kicks in from the ring cell just behind the start
     const [bx, bz] = cellPosition((cellOf(color, 0) + RING_SIZE - 1) % RING_SIZE);
-    const before = from === YARD ? new THREE.Vector3(bx, 0, bz) : spotOf(color, index, to - 1);
+    const before = from === YARD ? new THREE.Vector3(bx, 0, bz) : spotOf(color, index, short ?? from);
     const dir = target.clone().sub(before).setY(0).normalize();
     const victim = horses[hit.color][hit.horse];
     await kick(horse, victim, target, spotOf(hit.color, hit.horse, YARD), dir);
@@ -394,10 +394,11 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
     faceForward(hit.color, hit.horse, YARD);
   }
 
-  async function rollDice(values, side) {
+  async function rollDice(values, side, which = [0, 1]) {
     const [sx, sz] = [[-1, -1], [1, -1], [1, 1], [-1, 1]][side];
-    await Promise.all(dice.map((die, i) => {
-      const faceIndex = FACE_VALUES.indexOf(values[i]);
+    await Promise.all(which.map((i, k) => {
+      const die = dice[i];
+      const faceIndex = FACE_VALUES.indexOf(values[k]);
       const upright = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...FACE_NORMALS[faceIndex]), UP);
       const yaw = new THREE.Quaternion().setFromAxisAngle(UP, (Math.random() - 0.5) * 0.9);
       const final = yaw.multiply(upright);

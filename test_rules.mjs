@@ -17,12 +17,26 @@ const s = R.createState();
 assert.equal(R.legalMoves(s, 0, [3, 5]).length, 0, 'cannot leave the yard without a 6');
 assert.equal(R.legalMoves(s, 0, [4, 4]).length, 0, 'a double is not enough');
 assert.ok(R.legalMoves(s, 0, [2, 6]).every((m) => m.die === 6), 'only the 6 brings a horse out');
-assert.ok(R.isLucky([6, 2]) && !R.isLucky([4, 4]));
+assert.deepEqual(R.rerolls([0, 1], [3, 6]), [1], 'only the die showing 6 is rolled again');
+assert.deepEqual(R.rerolls([0, 1], [6, 6]), [0, 1]);
+assert.deepEqual(R.rerolls([1], [2]), []);
+{
+  // blue waits on its start cell: red steps over it without counting it
+  const g = R.createState();
+  g.pos[1][0] = 0;
+  const gate = 3 * quarter; // red progress of blue's start cell
+  g.pos[0][0] = gate - 1;
+  assert.equal(R.moveFor(g, 0, 0, 2).to, gate + 2);
+  assert.deepEqual(R.moveFor(g, 0, 0, 2).path, [gate + 1, gate + 2]);
+  assert.equal(R.moveFor(g, 0, 0, 1).kick, null, 'a horse on its start cell cannot be kicked');
+  g.pos[1][0] = 1; // once it has left, the cell counts again and can block
+  assert.equal(R.moveFor(g, 0, 0, 2).to, gate + 1);
+}
 s.pos[0][0] = 0;
 s.pos[0][1] = 3;
 assert.equal(R.moveFor(s, 0, 0, 5), null, 'cannot jump over a horse');
-s.pos[1][0] = 0; // blue starts three quarters of the ring after red
-s.pos[0][2] = 3 * quarter - 5;
+s.pos[1][0] = 1; // blue starts three quarters of the ring after red
+s.pos[0][2] = 3 * quarter - 4;
 assert.deepEqual(R.moveFor(s, 0, 2, 5).kick, { color: 1, horse: 0 });
 
 let seed = 7;
@@ -31,11 +45,10 @@ const die = () => 1 + Math.floor(rnd() * 6);
 let kicks = 0;
 for (let game = 0; game < 200; game++) {
   const state = R.createState();
-  let color = 0, turns = 0, winner = null;
+  let color = 0, turns = 0, winner = null, rolling = [0, 1];
   while (winner === null) {
     assert.ok(++turns < 20000, 'game must end');
-    const roll = [die(), die()];
-    const lucky = R.isLucky(roll);
+    const roll = rolling.map(die);
     const dice = [...roll];
     while (dice.length) {
       const moves = R.legalMoves(state, color, dice);
@@ -49,7 +62,8 @@ for (let game = 0; game < 200; game++) {
       assert.equal(new Set(cells).size, cells.length, 'two horses on one cell');
       if (R.hasWon(state, color)) { winner = color; break; }
     }
-    if (!lucky) color = R.nextColor(color);
+    rolling = R.rerolls(rolling, roll);
+    if (!rolling.length) { color = R.nextColor(color); rolling = [0, 1]; }
   }
 }
 assert.ok(kicks > 0);

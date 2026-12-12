@@ -1,5 +1,5 @@
 // Turn flow and HUD. URL: ?players=human,ai,ai,off &manual=1 (the clock only moves via window.game.advance).
-import { COLORS, NAMES, setVariant, nextColor, createState, isLucky, legalMoves, applyMove, hasWon, chooseMove } from './rules.js';
+import { COLORS, NAMES, setVariant, nextColor, createState, rerolls, legalMoves, applyMove, hasWon, chooseMove } from './rules.js';
 import { createScene } from './scene.js';
 
 const params = new URLSearchParams(location.search);
@@ -23,7 +23,7 @@ $('variant').onchange = () => { // another board means another track, so start o
   location.search = next;
 };
 
-let state, turn, dice, lucky, chosenDie, moves, phase, gameId = 0, forced = null;
+let state, turn, dice, rolling, chosenDie, moves, phase, gameId = 0, forced = null;
 let kinds = [];
 const kind = (color) => kinds[color];
 const name = (color) => NAMES[COLORS[color]];
@@ -42,6 +42,7 @@ function hud() {
   $('turn').textContent = phase === 'over' ? 'Hết ván' : `Lượt: ${name(turn)}`;
   $('turn').dataset.color = COLORS[turn];
   $('roll').hidden = !(phase === 'roll' && kind(turn) === 'human');
+  $('roll').textContent = rolling.length < 2 ? '🎲 Lắc lại viên 6' : '🎲 Đổ xúc xắc';
   chips.forEach((chip, i) => {
     const value = dice[i];
     chip.hidden = value === undefined;
@@ -63,14 +64,15 @@ function showChoices() {
   hud();
 }
 
-async function startTurn(id) {
+async function startTurn(id, which = [0, 1]) {
   if (id !== gameId) return;
+  rolling = which; // the cubes to throw
   phase = 'roll';
   dice = [];
   moves = [];
   scene.setRings(turn, []);
   hud();
-  say(kind(turn) === 'human' ? 'Bấm "Đổ xúc xắc" (hoặc phím cách).' : 'Máy đang đổ…');
+  say(kind(turn) !== 'human' ? 'Máy đang đổ…' : which.length < 2 ? 'Bấm lắc lại (hoặc phím cách).' : 'Bấm "Đổ xúc xắc" (hoặc phím cách).');
   if (kind(turn) === 'ai') {
     await scene.wait(0.6);
     roll(id);
@@ -80,14 +82,15 @@ async function startTurn(id) {
 async function roll(id = gameId) {
   if (id !== gameId || phase !== 'roll') return;
   phase = 'busy';
-  const values = forced ?? [0, 1].map(() => 1 + Math.floor(Math.random() * 6));
+  const thrown = rolling;
+  const values = thrown.map((_, i) => forced?.[i] ?? 1 + Math.floor(Math.random() * 6));
   forced = null;
   hud();
-  await scene.rollDice(values, turn);
+  await scene.rollDice(values, turn, thrown);
   if (id !== gameId) return;
   dice = [...values];
-  lucky = isLucky(values);
-  say(`Ra ${values[0]} và ${values[1]}${lucky ? ': có 6, được ra quân và đổ tiếp!' : '.'}`);
+  rolling = rerolls(thrown, values);
+  say(`Ra ${values.join(' và ')}${rolling.length ? ': viên ra 6 được lắc lại.' : '.'}`);
   nextChoice(id);
 }
 
@@ -101,9 +104,11 @@ async function nextChoice(id) {
     hud();
     await scene.wait(dice.length ? 1.1 : 0.4);
     if (id !== gameId) return;
-    if (!lucky) {
-      do turn = nextColor(turn); while (kind(turn) === 'off');
+    if (rolling.length) {
+      startTurn(id, rolling);
+      return;
     }
+    do turn = nextColor(turn); while (kind(turn) === 'off');
     startTurn(id);
     return;
   }
@@ -138,6 +143,7 @@ async function perform(move, id = gameId) {
 }
 
 function newGame() {
+  $('setup').open = false;
   if (selects.every((s) => s.value === 'off')) selects[0].value = 'human';
   kinds = selects.map((s) => s.value);
   state = createState();

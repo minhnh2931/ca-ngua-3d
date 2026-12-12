@@ -31,8 +31,8 @@ export const cellOf = (color, p) => (p <= TIP ? (tipCell(color) + START + p) % R
 
 export const createState = () => ({ pos: COLORS.map(() => [YARD, YARD, YARD, YARD]) });
 
-// a 6 brings a horse out of the yard, and a roll containing a 6 is followed by another roll
-export const isLucky = (dice) => dice.includes(6);
+// a 6 brings a horse out of the yard, and each die showing 6 is rolled again (only that die)
+export const rerolls = (dice, values) => dice.filter((_, i) => values[i] === 6);
 
 export function occupant(state, cell) {
   for (let c = 0; c < 4; c++) {
@@ -44,21 +44,28 @@ export function occupant(state, cell) {
   return null;
 }
 
-/** Move of one horse with one die value, or null. */
+// a horse waiting on its own start cell: the cell is not counted as a step,
+// so nobody can stop there, kick it or be blocked by it
+export const isGate = (state, cell) => state.pos.some((horses, c) => horses.includes(0) && cellOf(c, 0) === cell);
+
+/** Move of one horse with one die value, or null. `path` lists the cells stepped on. */
 export function moveFor(state, color, horse, die) {
   const from = state.pos[color][horse];
-  let to;
+  const path = [];
   if (from === YARD) {
     if (die !== 6) return null;
-    to = 0;
+    path.push(0);
   } else {
-    to = from + die;
-    if (to > LAST) return null;
-    for (let p = from + 1; p < to; p++) if (occupant(state, cellOf(color, p))) return null;
+    for (let p = from + 1; path.length < die; p++) {
+      if (p > LAST) return null;
+      if (!isGate(state, cellOf(color, p))) path.push(p);
+    }
+    if (path.slice(0, -1).some((p) => occupant(state, cellOf(color, p)))) return null;
   }
+  const to = path[path.length - 1];
   const hit = occupant(state, cellOf(color, to));
   if (hit && hit.color === color) return null;
-  return { color, horse, from, to, die, kick: hit };
+  return { color, horse, from, to, path, die, kick: hit };
 }
 
 /** All moves for the dice still unused. */
