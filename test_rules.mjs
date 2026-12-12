@@ -32,6 +32,25 @@ assert.deepEqual(R.rerolls([1], [2]), []);
     assert.equal(R.moveFor(g, 0, 0, 1).kick, null, 'a horse on its start cell cannot be kicked');
   }
 }
+{
+  // going home: exact count to the tip cell, then the die names the square
+  const number = variant === 'goc' ? 0 : 1; // what the tip cell counts as
+  const square = (n) => R.TIP + n - number;
+  const to = (state, horse, die) => R.moveFor(state, 0, horse, die)?.to ?? null;
+  const h = R.createState();
+  h.pos[0][0] = R.TIP - 2;
+  assert.equal(to(h, 0, 2), R.TIP);
+  assert.equal(to(h, 0, 1), R.TIP - 1);
+  for (const die of [3, 4, 5, 6]) assert.equal(to(h, 0, die), null, 'must not overshoot the tip cell');
+  h.pos[0][0] = R.TIP;
+  for (const n of [2, 3, 4, 5, 6]) assert.equal(to(h, 0, n), square(n), 'from the tip cell the die names the square');
+  h.pos[0][0] = square(3);
+  assert.equal(to(h, 0, 4), square(4));
+  for (const die of [1, 2, 3, 5, 6]) assert.equal(to(h, 0, die), null, 'higher up only the next number');
+  h.pos[0][1] = R.TIP;
+  assert.equal(to(h, 1, 2), square(2));
+  for (const die of [3, 4, 5, 6]) assert.equal(to(h, 1, die), null, 'cannot reach or pass the horse above');
+}
 s.pos[0][0] = 0;
 s.pos[0][1] = 3;
 assert.equal(R.moveFor(s, 0, 0, 5), null, 'cannot jump over a horse');

@@ -176,30 +176,7 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
   // ---- the rolled number bursting out above each die, readable at a glance ----
   const numbers = new THREE.Group();
   scene.add(numbers);
-  const badgeMaps = new Map();
-  function badgeMap(value, side) {
-    const key = `${side}-${value}`;
-    if (!badgeMaps.has(key)) {
-      const c = document.createElement('canvas');
-      c.width = c.height = 128;
-      const g = c.getContext('2d');
-      g.arc(64, 64, 55, 0, Math.PI * 2);
-      g.fillStyle = value === 6 ? '#ffd84a' : '#fffaf0'; // a 6 stands out: it brings a horse out
-      g.fill();
-      g.lineWidth = 14;
-      g.strokeStyle = TINT[side];
-      g.stroke();
-      g.fillStyle = '#2b1d16';
-      g.font = '900 86px system-ui, sans-serif';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(value, 64, 69);
-      const map = new THREE.CanvasTexture(c);
-      map.colorSpace = THREE.SRGBColorSpace;
-      badgeMaps.set(key, map);
-    }
-    return badgeMaps.get(key);
-  }
+  const digits = [1, 2, 3, 4, 5, 6].map((n) => texture(new URL(`./assets/num_${n}.png`, import.meta.url).href));
   const badges = dice.map(() => {
     const badge = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, toneMapped: false }));
     badge.renderOrder = 10;
@@ -207,18 +184,19 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
     numbers.add(badge);
     return badge;
   });
-  function popNumber(i, value, side) {
+  function popNumber(i, value) {
     const badge = badges[i];
-    badge.material.map = badgeMap(value, side);
+    badge.material.map = digits[value - 1];
     badge.material.opacity = 1;
     badge.material.needsUpdate = true;
-    const size = camera.aspect < 0.8 ? 1.9 : 1.45; // phones see the board from further away
-    badge.position.set((i ? 1 : -1) * size * 0.56, DIE, dice[i].position.z); // side by side, never overlapping
+    // phones see the board from further away; a 6 is bigger because it brings a horse out
+    const size = (camera.aspect < 0.8 ? 2.5 : 1.9) * (value === 6 ? 1.15 : 1);
+    badge.position.set((i ? 1 : -1) * size * 0.5, DIE, dice[i].position.z); // side by side
     badge.visible = true;
     tween(0.4, (t) => {
       const k = 1 + 4 * (t - 1) ** 3 + 3 * (t - 1) ** 2; // overshoots, then settles
-      badge.scale.setScalar(size * k);
-      badge.position.y = lerp(DIE, 2.3, k);
+      badge.scale.set(size * k * (195 / 256), size * k, 1); // the digit art is 195x256
+      badge.position.y = lerp(DIE, 2.4, k);
     });
   }
   const spendNumber = (i) => { badges[i].material.opacity = 0.35; }; // this die is used up
@@ -468,7 +446,7 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
         die.quaternion.copy(final).premultiply(spin.setFromAxisAngle(axis, turns * (1 - eased)));
       }).then(() => {
         dust(to, 0.25);
-        popNumber(i, values[k], side);
+        popNumber(i, values[k]);
       });
     }));
   }

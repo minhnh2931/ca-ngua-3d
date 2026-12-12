@@ -5,16 +5,19 @@ export const NAMES = { red: 'Đỏ - Chiến Mã', blue: 'Xanh dương - Thiên 
 export const YARD = -1;
 
 // goc: the traditional Vietnamese board. custom: the board as painted, with a longer track.
-// start = cells past its own arm tip where a horse enters; lane = squares after the tip
+// start = cells past its own arm tip where a horse enters; lane = squares after the tip;
+// tip = the number the tip cell itself counts as
 export const VARIANTS = {
-  goc: { ring: 56, start: 1, lane: 6, win: 3 },    // tip circle, then squares 1..6
-  custom: { ring: 60, start: 8, lane: 5, win: 2 }, // the tip circle is square 1, then 2..6
+  goc: { ring: 56, start: 1, lane: 6, win: 3, tip: 0 }, // tip circle, then squares 1..6
+  custom: { ring: 60, start: 8, lane: 5, win: 2, tip: 1 }, // the tip circle is square 1, then 2..6
 };
 
 export let RING_SIZE, START, TIP, LAST, WIN_FROM;
+let TIP_NUMBER;
 export function setVariant(name) {
   const v = VARIANTS[name];
   RING_SIZE = v.ring;
+  TIP_NUMBER = v.tip;
   START = v.start;
   TIP = v.ring - v.start;  // own arm tip
   LAST = TIP + v.lane;     // lane square 6
@@ -52,15 +55,21 @@ export const isGate = (cell) => COLORS.some((_, color) => cellOf(color, 0) === c
 export function moveFor(state, color, horse, die) {
   const from = state.pos[color][horse];
   const path = [];
+  const taken = (p) => occupant(state, cellOf(color, p));
   if (from === YARD) {
     if (die !== 6) return null;
     path.push(0);
-  } else {
+  } else if (from < TIP) { // on the ring: the tip cell below the lane must be reached exactly
     for (let p = from + 1; path.length < die; p++) {
-      if (p > LAST) return null;
+      if (p > TIP) return null;
       if (!isGate(cellOf(color, p))) path.push(p);
     }
-    if (path.slice(0, -1).some((p) => occupant(state, cellOf(color, p)))) return null;
+    if (path.slice(0, -1).some(taken)) return null;
+  } else { // going up: the die names the square. From the tip cell any one, higher up only the next
+    const target = TIP + die - TIP_NUMBER;
+    if (from > TIP && target !== from + 1) return null;
+    for (let p = from + 1; p <= target; p++) path.push(p);
+    if (!path.length || path.some(taken)) return null; // nobody climbs over the horse above
   }
   const to = path[path.length - 1];
   const hit = occupant(state, cellOf(color, to));
