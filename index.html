@@ -16,6 +16,23 @@
     #setup[open] { width: 250px; max-height: calc(100% - 32px); overflow-y: auto; }
     #options { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; align-items: center; margin-top: 8px; }
     #options button { grid-column: 1 / -1; }
+    /* online room */
+    #options.in-room > :not([for=variant]):not(#variant):not([for=level]):not(#level) { display: none; }
+    #room { margin-top: 8px; border-top: 1px solid #8a6a35; padding-top: 8px; }
+    #room-entry { display: grid; grid-template-columns: 1fr auto; gap: 5px; }
+    #room-entry[hidden] { display: none; }
+    #room-create { grid-column: 1 / -1; }
+    #room-code { font: inherit; min-width: 0; text-transform: uppercase; border-radius: 6px; border: 1px solid #8a6a35; padding: 4px 8px; }
+    #room-id { font-size: 18px; letter-spacing: 2px; margin-right: 6px; }
+    .seat { display: flex; align-items: center; gap: 6px; margin: 5px 0; }
+    .seat b { width: 82px; }
+    .seat button { font-size: 12px; padding: 2px 6px; }
+    .seat[data-color=red] b { color: #ff8f8f; }
+    .seat[data-color=blue] b { color: #8fc6ff; }
+    .seat[data-color=yellow] b { color: #ffd36b; }
+    .seat[data-color=green] b { color: #8fe0a5; }
+    #room-status { margin-top: 5px; font-size: 12px; max-width: 230px; overflow-wrap: anywhere; }
+    #you { font-size: 12px; margin-top: 3px; }
     #rules { margin-top: 8px; font-size: 12px; line-height: 1.45; }
     #play { right: 8px; top: 8px; width: 164px; padding: 6px 8px; text-align: center; font-size: 13px; }
     #turn { font-weight: 700; padding: 3px; border-radius: 6px; }
@@ -60,7 +77,23 @@
       <select id="p-yellow"><option value="human">Người</option><option value="ai" selected>Máy</option><option value="off">Nghỉ</option></select>
       <label for="p-green">Xanh lá</label>
       <select id="p-green"><option value="human">Người</option><option value="ai" selected>Máy</option><option value="off">Nghỉ</option></select>
+      <label for="level">Độ khó máy</label>
+      <select id="level"><option value="medium">Trung bình</option><option value="hard">Khó</option></select>
       <button id="new">Chơi mới</button>
+    </div>
+    <div id="room">
+      <div id="room-entry">
+        <button id="room-create">Tạo phòng online</button>
+        <input id="room-code" maxlength="4" placeholder="Mã phòng" autocomplete="off">
+        <button id="room-join">Vào phòng</button>
+      </div>
+      <div id="room-lobby" hidden>
+        <div>Mã phòng: <b id="room-id"></b> <button id="room-copy">Chép link mời</button></div>
+        <div id="room-seats"></div>
+        <button id="room-start">Bắt đầu</button>
+        <button id="room-leave">Rời phòng</button>
+      </div>
+      <div id="room-status"></div>
     </div>
     <div id="rules">
       <span data-ban="goc">Nguyên bản: vòng đi 56 ô. Đi hết vòng tới ô ★ của màu mình rồi lên chuồng 1-6.<br></span>
@@ -75,10 +108,12 @@
   </details>
   <div class="panel" id="play">
     <div id="turn"></div>
+    <div id="you" hidden></div>
     <div id="dice"></div>
     <button id="roll">🎲 Đổ xúc xắc</button>
     <div id="message"></div>
   </div>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script type="module" src="./main.js"></script>
 </body>
 </html>

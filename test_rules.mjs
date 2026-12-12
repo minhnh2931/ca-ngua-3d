@@ -53,7 +53,7 @@ for (let game = 0; game < 200; game++) {
     while (dice.length) {
       const moves = R.legalMoves(state, color, dice);
       if (!moves.length) break;
-      const m = R.chooseMove(moves);
+      const m = R.chooseMove(state, color, dice, color % 2 ? 'hard' : 'medium', rnd);
       if (m.kick) kicks++;
       R.applyMove(state, m);
       dice.splice(m.dieIndex, 1);
@@ -67,5 +67,31 @@ for (let game = 0; game < 200; game++) {
   }
 }
 assert.ok(kicks > 0);
+
+// two hard against two medium, the levels swapping seats every game
+let hard = 0;
+const games = 2000;
+for (let game = 0; game < games; game++) {
+  const state = R.createState();
+  const level = (c) => ((c + game) % 2 ? 'hard' : 'medium');
+  let color = game % 4, rolling = [0, 1];
+  for (let turns = 0; ; turns++) {
+    assert.ok(turns < 20000, 'game must end');
+    const roll = rolling.map(die);
+    const dice = [...roll];
+    let m;
+    while (dice.length && (m = R.chooseMove(state, color, dice, level(color), rnd))) {
+      R.applyMove(state, m);
+      dice.splice(m.dieIndex, 1);
+      if (R.hasWon(state, color)) break;
+    }
+    if (R.hasWon(state, color)) break;
+    rolling = R.rerolls(rolling, roll);
+    if (!rolling.length) { color = R.nextColor(color); rolling = [0, 1]; }
+  }
+  if (level(color) === 'hard') hard++;
+}
+console.log(variant, `hard wins ${hard}/${games} against medium`);
+assert.ok(hard > games * 0.6, 'hard must beat medium');
 console.log(variant, 'OK, kicks in 200 games:', kicks);
 }

@@ -9,6 +9,18 @@ Chọn bản ở góc trên trái (hoặc thêm `?ban=custom` vào link):
 
 Cả hai đi ngược chiều kim đồng hồ.
 
+## Chơi online
+
+Mở **⚙ Tùy chọn** → **Tạo phòng online**, gửi mã 4 ký tự hoặc link mời cho bạn bè, mỗi người chọn một màu rồi chủ phòng bấm **Bắt đầu**. Ghế trống để Máy chơi hoặc cho nghỉ.
+
+- Các máy nối thẳng với nhau bằng PeerJS, không cần đăng ký. Một số mạng (nhất là 4G) có thể không nối được.
+- Chủ phòng giữ ván: chủ phòng đóng trang là hết ván.
+- Người chơi thoát giữa chừng thì máy chơi thay.
+
+## Máy
+
+Hai mức: **Trung bình** (thỉnh thoảng đi ngẫu hứng) và **Khó** (luôn chọn nước tốt nhất và né đá). Khó thắng Trung bình khoảng 2/3 số ván.
+
 - 2 xúc xắc, mỗi viên đi riêng.
 - Ra quân bằng viên ra 6. Viên nào ra 6 thì lắc lại riêng viên đó.
 - Ô xuất quân (➤) của mọi màu không tính bước: chỉ để ra quân, đi ngang thì nhảy qua, không cản và không đá được.

@@ -89,12 +89,47 @@ export function applyMove(state, move) {
 // won when the four horses fill the squares 3, 4, 5, 6
 export const hasWon = (state, color) => state.pos[color].every((p) => p >= WIN_FROM);
 
-export function chooseMove(moves) {
-  const score = (m) => {
-    if (m.kick) return 1000 + m.to;
-    if (m.from === YARD) return 500;
-    if (m.to > TIP) return 300 + m.to - m.from;
-    return m.to;
+// chance that some opponent can land on this horse next turn
+function danger(state, color, p) {
+  if (p <= 0 || p > TIP) return 0; // yard, start cell and home lane are safe
+  const cell = cellOf(color, p);
+  let safe = 1;
+  state.pos.forEach((horses, other) => {
+    if (other === color) return;
+    horses.forEach((from) => {
+      if (from === YARD || from >= TIP) return;
+      let steps = 0;
+      for (let q = from + 1; q <= TIP && steps < 12; q++) {
+        if (isGate(cellOf(other, q))) continue;
+        steps++;
+        // exactly with one die (about 1 in 3), or with both dice on the same horse
+        if (cellOf(other, q) === cell) { safe *= 1 - (steps <= 6 ? 0.34 : (13 - steps) / 36); break; }
+      }
+    });
+  });
+  return 1 - safe;
+}
+
+const CARELESS = 0.4; // share of moves a medium computer picks on a whim
+
+/**
+ * The computer's move, or null. Order of preference: kick, leave the yard, go up the
+ * home lane, push the leader. 'hard' also stays out of reach; 'medium' often does not care.
+ */
+export function chooseMove(state, color, dice, level = 'medium', random = Math.random) {
+  const moves = legalMoves(state, color, dice);
+  if (!moves.length) return null;
+  const hard = level === 'hard';
+  if (!hard && random() < CARELESS) return moves[Math.floor(random() * moves.length)];
+  const rank = (m) => {
+    let value = (m.kick ? 1000 : 0) + (m.from === YARD ? 500 : 0) + (m.to > TIP ? 300 : 0) + m.to;
+    if (hard) {
+      const next = { pos: state.pos.map((horses) => [...horses]) };
+      applyMove(next, m);
+      value += 40 * (danger(state, color, m.from) - danger(next, color, m.to));
+    }
+    return value;
   };
-  return moves.reduce((best, m) => (score(m) > score(best) ? m : best));
+  const ranks = moves.map(rank);
+  return moves[ranks.indexOf(Math.max(...ranks))];
 }
