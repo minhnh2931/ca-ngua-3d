@@ -173,6 +173,56 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
     }
   }
 
+  // ---- the rolled number bursting out above each die, readable at a glance ----
+  const numbers = new THREE.Group();
+  scene.add(numbers);
+  const badgeMaps = new Map();
+  function badgeMap(value, side) {
+    const key = `${side}-${value}`;
+    if (!badgeMaps.has(key)) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d');
+      g.arc(64, 64, 55, 0, Math.PI * 2);
+      g.fillStyle = value === 6 ? '#ffd84a' : '#fffaf0'; // a 6 stands out: it brings a horse out
+      g.fill();
+      g.lineWidth = 14;
+      g.strokeStyle = TINT[side];
+      g.stroke();
+      g.fillStyle = '#2b1d16';
+      g.font = '900 86px system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(value, 64, 69);
+      const map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      badgeMaps.set(key, map);
+    }
+    return badgeMaps.get(key);
+  }
+  const badges = dice.map(() => {
+    const badge = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, toneMapped: false }));
+    badge.renderOrder = 10;
+    badge.visible = false;
+    numbers.add(badge);
+    return badge;
+  });
+  function popNumber(i, value, side) {
+    const badge = badges[i];
+    badge.material.map = badgeMap(value, side);
+    badge.material.opacity = 1;
+    badge.material.needsUpdate = true;
+    const size = camera.aspect < 0.8 ? 1.9 : 1.45; // phones see the board from further away
+    badge.position.set((i ? 1 : -1) * size * 0.56, DIE, dice[i].position.z); // side by side, never overlapping
+    badge.visible = true;
+    tween(0.4, (t) => {
+      const k = 1 + 4 * (t - 1) ** 3 + 3 * (t - 1) ** 2; // overshoots, then settles
+      badge.scale.setScalar(size * k);
+      badge.position.y = lerp(DIE, 2.3, k);
+    });
+  }
+  const spendNumber = (i) => { badges[i].material.opacity = 0.35; }; // this die is used up
+
   // ---- clock: every animation is advanced by step(), so tests can drive it ----
   let tweens = [];
   let shake = 0;
@@ -387,9 +437,11 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
     // leaving the yard kicks in from the ring cell just behind the start
     const [bx, bz] = cellPosition((cellOf(color, 0) + RING_SIZE - 1) % RING_SIZE);
     const before = from === YARD ? new THREE.Vector3(bx, 0, bz) : spotOf(color, index, short ?? from);
+    numbers.visible = false; // out of the way of the close-up
     const dir = target.clone().sub(before).setY(0).normalize();
     const victim = horses[hit.color][hit.horse];
     await kick(horse, victim, target, spotOf(hit.color, hit.horse, YARD), dir);
+    numbers.visible = true;
     faceForward(color, index, to);
     faceForward(hit.color, hit.horse, YARD);
   }
@@ -398,6 +450,7 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
     const [sx, sz] = [[-1, -1], [1, -1], [1, 1], [-1, 1]][side];
     await Promise.all(which.map((i, k) => {
       const die = dice[i];
+      badges[i].visible = false;
       const faceIndex = FACE_VALUES.indexOf(values[k]);
       const upright = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...FACE_NORMALS[faceIndex]), UP);
       const yaw = new THREE.Quaternion().setFromAxisAngle(UP, (Math.random() - 0.5) * 0.9);
@@ -408,12 +461,15 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
       const to = new THREE.Vector3(i ? 0.72 : -0.72, DIE / 2, (Math.random() - 0.5) * 0.8);
       const spin = new THREE.Quaternion();
       return tween(1.15 + i * 0.12, (t) => {
-        const k = 1 - (1 - t) ** 2;
-        die.position.lerpVectors(from, to, k);
+        const eased = 1 - (1 - t) ** 2;
+        die.position.lerpVectors(from, to, eased);
         const bounce = t < 0.65 ? Math.sin((t / 0.65) * Math.PI) * 2.8 : Math.abs(Math.sin(((t - 0.65) / 0.35) * Math.PI * 2)) * 0.6 * (1 - t) / 0.35;
         die.position.y = lerp(from.y, to.y, Math.min(1, t / 0.65)) + bounce;
-        die.quaternion.copy(final).premultiply(spin.setFromAxisAngle(axis, turns * (1 - k)));
-      }).then(() => dust(to, 0.25));
+        die.quaternion.copy(final).premultiply(spin.setFromAxisAngle(axis, turns * (1 - eased)));
+      }).then(() => {
+        dust(to, 0.25);
+        popNumber(i, values[k], side);
+      });
     }));
   }
 
@@ -454,9 +510,11 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
     }));
     setRings(0, []);
     setMarker(null);
+    numbers.visible = true;
+    badges.forEach((badge) => { badge.visible = false; });
   }
 
   const setActive = (color, on) => horses[color].forEach((h) => { h.root.visible = on; });
 
-  return { ready: Promise.all(loading), step, render, playMove, rollDice, setRings, setMarker, setActive, pickHorse, reset, wait };
+  return { ready: Promise.all(loading), step, render, playMove, rollDice, setRings, setMarker, setActive, pickHorse, reset, wait, spendNumber };
 }

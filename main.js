@@ -28,6 +28,7 @@ $('variant').onchange = () => { // another board means another track, so start o
 
 let state, turn, dice, rolling, chosenDie, moves, phase, gameId = 0, forced = null;
 let kinds = [];
+let cubes = []; // which die on the table each value in `dice` came from
 const kind = (color) => kinds[color];
 
 // online: {host, color, send}. The host decides; a guest replays the host's rolls and moves.
@@ -106,6 +107,7 @@ async function roll(id = gameId, given = null) {
   await scene.rollDice(values, turn, thrown);
   if (id !== gameId) return;
   dice = [...values];
+  cubes = [...thrown];
   rolling = rerolls(thrown, values);
   say(`Ra ${values.join(' và ')}${rolling.length ? ': viên ra 6 được lắc lại.' : '.'}`);
   nextChoice(id);
@@ -151,6 +153,7 @@ async function perform(move, id = gameId) {
   if (id !== gameId) return;
   applyMove(state, move);
   dice.splice(move.dieIndex, 1);
+  scene.spendNumber(cubes.splice(move.dieIndex, 1)[0]);
   chosenDie = 0;
   if (hasWon(state, turn)) {
     phase = 'over';
