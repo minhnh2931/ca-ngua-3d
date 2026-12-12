@@ -44,9 +44,9 @@ export function occupant(state, cell) {
   return null;
 }
 
-// a horse waiting on its own start cell: the cell is not counted as a step,
-// so nobody can stop there, kick it or be blocked by it
-export const isGate = (state, cell) => state.pos.some((horses, c) => horses.includes(0) && cellOf(c, 0) === cell);
+// the four start cells are only for coming out of the yard: they are never counted as
+// a step, so nobody passes, stops, blocks or gets kicked there
+export const isGate = (cell) => COLORS.some((_, color) => cellOf(color, 0) === cell);
 
 /** Move of one horse with one die value, or null. `path` lists the cells stepped on. */
 export function moveFor(state, color, horse, die) {
@@ -58,7 +58,7 @@ export function moveFor(state, color, horse, die) {
   } else {
     for (let p = from + 1; path.length < die; p++) {
       if (p > LAST) return null;
-      if (!isGate(state, cellOf(color, p))) path.push(p);
+      if (!isGate(cellOf(color, p))) path.push(p);
     }
     if (path.slice(0, -1).some((p) => occupant(state, cellOf(color, p)))) return null;
   }

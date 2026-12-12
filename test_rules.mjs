@@ -21,23 +21,23 @@ assert.deepEqual(R.rerolls([0, 1], [3, 6]), [1], 'only the die showing 6 is roll
 assert.deepEqual(R.rerolls([0, 1], [6, 6]), [0, 1]);
 assert.deepEqual(R.rerolls([1], [2]), []);
 {
-  // blue waits on its start cell: red steps over it without counting it
-  const g = R.createState();
-  g.pos[1][0] = 0;
+  // blue's start cell is skipped by red, whether a horse waits there or not
   const gate = 3 * quarter; // red progress of blue's start cell
-  g.pos[0][0] = gate - 1;
-  assert.equal(R.moveFor(g, 0, 0, 2).to, gate + 2);
-  assert.deepEqual(R.moveFor(g, 0, 0, 2).path, [gate + 1, gate + 2]);
-  assert.equal(R.moveFor(g, 0, 0, 1).kick, null, 'a horse on its start cell cannot be kicked');
-  g.pos[1][0] = 1; // once it has left, the cell counts again and can block
-  assert.equal(R.moveFor(g, 0, 0, 2).to, gate + 1);
+  for (const waiting of [false, true]) {
+    const g = R.createState();
+    if (waiting) g.pos[1][0] = 0;
+    g.pos[0][0] = gate - 1;
+    assert.deepEqual(R.moveFor(g, 0, 0, 2).path, [gate + 1, gate + 2]);
+    assert.equal(R.moveFor(g, 0, 0, 1).to, gate + 1);
+    assert.equal(R.moveFor(g, 0, 0, 1).kick, null, 'a horse on its start cell cannot be kicked');
+  }
 }
 s.pos[0][0] = 0;
 s.pos[0][1] = 3;
 assert.equal(R.moveFor(s, 0, 0, 5), null, 'cannot jump over a horse');
 s.pos[1][0] = 1; // blue starts three quarters of the ring after red
 s.pos[0][2] = 3 * quarter - 4;
-assert.deepEqual(R.moveFor(s, 0, 2, 5).kick, { color: 1, horse: 0 });
+assert.deepEqual(R.moveFor(s, 0, 2, 4).kick, { color: 1, horse: 0 });
 
 let seed = 7;
 const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
