@@ -179,8 +179,9 @@ function pump() {
   const next = inbox[0];
   if (!online || !next) return;
   const ready = phase === 'roll' || phase === 'pick';
-  // the host drops a request that is out of date or not this player's turn
-  if (online.host && (next.n < step || (ready && next.n === step && (next.color !== turn || next.t !== (phase === 'roll' ? 'roll' : 'move'))))) {
+  // a guest's request may be anything: the host keeps it only if it is for this exact
+  // moment, from the player whose turn it is, and asks for what the table is waiting for
+  if (online.host && (next.n !== step || (ready && (next.color !== turn || next.t !== (phase === 'roll' ? 'roll' : 'move'))))) {
     inbox.shift();
     pump();
   } else if (next.t === 'roll' && phase === 'roll') {

@@ -42,6 +42,7 @@ export async function hostRoom({ onJoin, onMessage, onLeave }) {
     conn.on('open', () => { guests.set(conn.peer, conn); seen.set(conn.peer, Date.now()); onJoin(conn.peer); });
     conn.on('data', (message) => {
       seen.set(conn.peer, Date.now());
+      if (!message || typeof message !== 'object') return;
       if (message.t === 'bye') gone(conn.peer);
       else if (message.t !== 'ping') onMessage(conn.peer, message);
     });

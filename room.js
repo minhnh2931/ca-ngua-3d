@@ -52,7 +52,7 @@ export function createRoom(game) {
   }
 
   function sit(peer, color) {
-    if (playing || !seats[color] || seats[color].peer) return;
+    if (playing || !Number.isInteger(color) || !seats[color] || seats[color].peer) return;
     const old = seatOf(peer);
     if (old >= 0) seats[old] = { kind: 'ai', peer: null };
     seats[color] = { kind: 'human', peer };
