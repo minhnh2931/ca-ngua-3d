@@ -23,6 +23,7 @@ export function createRoom(game) {
     $('room-lobby').hidden = false;
     $('options').classList.add('in-room');
     $('variant').disabled = true;
+    $('cards-mode').disabled = !host;
     $('level').disabled = !host; // the host runs the computer players
     $('room-id').textContent = code;
     $('room-start').hidden = !host;
@@ -73,7 +74,7 @@ export function createRoom(game) {
       const color = seatOf(peer);
       if (color < 0) return;
       if (message.t === 'sit') sit(peer, message.color);
-      else if (message.t === 'roll' || message.t === 'move') game.push({ ...message, color });
+      else if (['roll', 'move', 'choose'].includes(message.t)) game.push({ ...message, color });
     },
     onLeave(peer) {
       const color = seatOf(peer);
@@ -96,7 +97,8 @@ export function createRoom(game) {
         playing = true;
         show();
         status('');
-        game.start(message.kinds, { host: false, color: you, send: net.send });
+        $('cards-mode').checked = !!message.cards;
+        game.start(message.kinds, { host: false, color: you, send: net.send }, !!message.cards);
       } else if (message.t === 'refused') {
         refused = true;
         status(message.why);
@@ -113,11 +115,12 @@ export function createRoom(game) {
     if (seats.filter((s) => s.kind !== 'off').length < 2) return status('Cần ít nhất 2 màu tham gia.');
     playing = true;
     const kinds = seats.map((s) => s.kind);
-    net.broadcast({ t: 'start', kinds });
+    const cards = game.cardsWanted();
+    net.broadcast({ t: 'start', kinds, cards });
     show();
     status('');
     $('room-start').textContent = 'Chơi ván mới';
-    game.start(kinds, { host: true, color: you, send: net.broadcast });
+    game.start(kinds, { host: true, color: you, send: net.broadcast }, cards);
   }
 
   async function enter(asHost, wanted) {

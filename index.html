@@ -17,7 +17,7 @@
     #options { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; align-items: center; margin-top: 8px; }
     #options button { grid-column: 1 / -1; }
     /* online room */
-    #options.in-room > :not([for=variant]):not(#variant):not([for=level]):not(#level) { display: none; }
+    #options.in-room > :not([for=variant]):not(#variant):not([for=level]):not(#level):not([for=cards-mode]):not(#cards-mode) { display: none; }
     #room { margin-top: 8px; border-top: 1px solid #8a6a35; padding-top: 8px; }
     #room-entry { display: grid; grid-template-columns: 1fr auto; gap: 5px; }
     #room-entry[hidden] { display: none; }
@@ -49,10 +49,36 @@
     .chip.on { border-color: #fff27a; box-shadow: 0 0 10px #fff27a; }
     .chip:disabled { filter: grayscale(0.7) brightness(0.7); cursor: default; box-shadow: none; }
     #message { margin-top: 4px; font-size: 12px; line-height: 1.35; }
+    .chip { color: #2b1d16; font-weight: 800; font-size: 20px; padding: 0; }
+    #cards-mode { justify-self: start; width: 18px; height: 18px; }
+    #choices { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+    #choices:not(:empty) { margin-top: 6px; }
+    #choices button { min-width: 36px; min-height: 36px; font-weight: 700; }
+    /* cards: deck on the left, the drawn card in the middle, cards still in force on the right */
+    .card { aspect-ratio: 237 / 190; background-size: 100% 100%; border-radius: 6px; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.55)); }
+    #deck { position: fixed; left: 14px; top: 50%; width: 104px; transform: translateY(-50%); text-align: center; }
+    #deck i { display: block; width: 104px; aspect-ratio: 390 / 532; background-size: 100% 100%; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.6)); }
+    #deck i + i { position: absolute; left: 0; top: 0; }
+    #deck i:nth-child(2) { transform: translate(3px, -3px); }
+    #deck i:nth-child(3) { transform: translate(6px, -6px); }
+    #deck b { display: inline-block; margin-top: 6px; padding: 1px 9px; border-radius: 9px; background: rgba(35,22,14,0.86); border: 1px solid #d9b25f; }
+    .card.big { position: fixed; z-index: 5; width: min(78vw, 440px); left: calc(50% - min(39vw, 220px)); top: max(8px, calc(50% - min(31vw, 176px))); pointer-events: none; }
+    .card.big.aside { width: min(46vw, 250px); left: 8px; top: auto; bottom: 8px; }
+    #tray { position: fixed; right: 8px; top: 200px; width: 132px; max-height: calc(100% - 210px); display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+    .card.held { width: 120px; flex: none; margin: 0 auto; border: 3px solid; border-radius: 9px; }
+    .card.piece, .flash { position: fixed; z-index: 6; pointer-events: none; }
+    .flash { border-radius: 50%; background: radial-gradient(#fff 0, #ffe9a0 30%, transparent 70%); }
+    #cards[hidden] { display: none; }
     @media (max-width: 700px) {
       /* tall screen: the turn card becomes a bar under the board */
       #play { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; padding: 6px 10px; font-size: 15px; }
       .chip { width: 48px; height: 48px; }
+      #deck { left: 8px; top: 56px; width: 52px; transform: none; }
+      #deck i { width: 52px; }
+      #tray { top: 8px; width: 204px; flex-direction: row-reverse; flex-wrap: wrap; max-height: 170px; }
+      .card.held { width: 62px; margin: 0; border-width: 2px; }
+      .card.big.aside { width: 44vw; left: 72px; top: 112px; bottom: auto; }
+      #tray { right: 4px; }
     }
   </style>
   <script type="importmap">
@@ -79,6 +105,8 @@
       <select id="p-green"><option value="human">Người</option><option value="ai" selected>Máy</option><option value="off">Nghỉ</option></select>
       <label for="level">Độ khó máy</label>
       <select id="level"><option value="medium">Trung bình</option><option value="hard">Khó</option></select>
+      <label for="cards-mode">Thẻ bài</label>
+      <input id="cards-mode" type="checkbox">
       <button id="new">Chơi mới</button>
     </div>
     <div id="room">
@@ -104,6 +132,7 @@
       Không nhảy qua quân khác. Đi đúng ô có quân đối phương thì đá về chuồng.<br>
       Đã lên chuồng thì muốn lên tiếp phải đổ đúng số kế tiếp; không vượt qua quân ở trên.<br>
       Xếp đủ ô 3-4-5-6 của chuồng là thắng.<br>
+      Thẻ bài (bật rồi bấm Chơi mới): đầu mỗi lượt, đổ xong thì bốc 1 lá và làm theo ngay, sau đó mới đi quân.<br>
       Đổi Người/Máy/Nghỉ có hiệu lực từ ván mới.
     </div>
   </details>
@@ -111,6 +140,7 @@
     <div id="turn"></div>
     <div id="you" hidden></div>
     <div id="dice"></div>
+    <div id="choices"></div>
     <button id="roll">🎲 Đổ xúc xắc</button>
     <div id="message"></div>
   </div>

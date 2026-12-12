@@ -9,6 +9,16 @@ Chọn bản ở góc trên trái (hoặc thêm `?ban=custom` vào link):
 
 Cả hai đi ngược chiều kim đồng hồ.
 
+## Chế độ Thẻ bài
+
+Mở **⚙ Tùy chọn** → tích **Thẻ bài** → **Chơi mới** (hoặc thêm `?the=1` vào link). Trong phòng online, chủ phòng quyết định.
+
+- Đầu mỗi lượt, đổ xúc xắc xong thì bốc 1 lá (30 Thưởng, 30 Phạt) và áp dụng trước, rồi mới đi quân. Lắc lại viên 6 không bốc thêm; lượt được thưởng thêm thì có bốc.
+- Lá cần chọn: bấm quân có vòng vàng hoặc nút dưới xúc xắc. Lá không có quân phù hợp thì vỡ luôn.
+- Lá còn hiệu lực nằm bên phải, hết hiệu lực thì vỡ. Quân đang chịu hiệu ứng có khiên, băng, xích, đầm lầy… hoặc biểu tượng trên đầu.
+- "1 vòng đấu" là tới lượt sau của người bốc. Quân trong chuồng đích an toàn, trừ lá "Kẹt Hố Sâu". "Người kế bên phải" là người đi kế tiếp.
+- Đi do thẻ vẫn theo luật chặn quân và đúng số bước về chuồng.
+
 ## Chơi online
 
 Mở **⚙ Tùy chọn** → **Tạo phòng online**, gửi mã 4 ký tự hoặc link mời cho bạn bè, mỗi người chọn một màu rồi chủ phòng bấm **Bắt đầu**. Ghế trống để Máy chơi hoặc cho nghỉ.
@@ -30,4 +40,4 @@ Hai mức: **Trung bình** (thỉnh thoảng đi ngẫu hứng) và **Khó** (lu
 - Không vượt qua quân ở trên. Xếp đủ ô 3-4-5-6 là thắng.
 - Mỗi màu chọn Người, Máy hoặc Nghỉ. Nhiều người chơi chung một màn hình.
 
-Chạy trên máy: `python -m http.server 8000` rồi mở `http://localhost:8000/`. Kiểm luật: `node test_rules.mjs`.
+Chạy trên máy: `python -m http.server 8000` rồi mở `http://localhost:8000/`. Kiểm luật: `node test_rules.mjs` và `node test_cards.mjs`. Cắt lại ảnh thẻ: `make_cards.py`.

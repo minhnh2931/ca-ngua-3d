@@ -51,7 +51,10 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
   };
 
   // ---- table and board ----
-  const table = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: '#4a2f1f', roughness: 0.8 }));
+  const wood = texture(new URL('./assets/wood.jpg', import.meta.url).href);
+  wood.wrapS = wood.wrapT = THREE.RepeatWrapping;
+  wood.repeat.set(3, 3);
+  const table = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ map: wood, color: '#9a8270', roughness: 0.8 }));
   table.rotation.x = -Math.PI / 2;
   table.position.y = -0.62;
   table.receiveShadow = true;
@@ -153,14 +156,14 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
   const puffMap = new THREE.CanvasTexture(puffCanvas);
   const particles = [];
 
-  function dust(position, power) {
+  function dust(position, power, tint = '#9d8160') {
     const count = Math.round(12 + 28 * power);
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2 + Math.random() * 0.6;
       const speed = (0.8 + Math.random() * 1.7) * (0.5 + power * 0.7);
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
         map: puffMap, transparent: true, depthWrite: false,
-        color: new THREE.Color('#9d8160').offsetHSL(0, 0, Math.random() * 0.12 - 0.04),
+        color: new THREE.Color(tint).offsetHSL(0, 0, Math.random() * 0.12 - 0.04),
       }));
       sprite.position.set(position.x + Math.cos(a) * 0.55, 0.16, position.z + Math.sin(a) * 0.55);
       scene.add(sprite);
@@ -204,6 +207,7 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
   // ---- clock: every animation is advanced by step(), so tests can drive it ----
   let tweens = [];
   let shake = 0;
+  let clock = 0, auras = [];
   const tween = (duration, update) => new Promise((resolve) => tweens.push({ t: 0, duration, update, resolve }));
   const wait = (duration) => tween(duration, () => {});
 
@@ -232,6 +236,11 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
       p.sprite.material.opacity = 0.92 * (1 - k) * Math.min(1, k * 12);
     }
     shake *= Math.exp(-9 * dt);
+    clock += dt;
+    for (const { object, spin, pulse } of auras) {
+      if (spin) object.rotation.y += spin * dt;
+      if (pulse) object.scale.setScalar(1 + Math.sin(clock * pulse) * 0.06);
+    }
     controls.update();
   }
 
@@ -248,6 +257,7 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
     camera.position.sub(offset);
   }
 
+  let cardMode = false;
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -256,7 +266,7 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
     camera.updateProjectionMatrix();
     // keep the whole board (and room for the panels) in view on any aspect ratio
     const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const distance = Math.max(10.7 / half, (camera.aspect < 0.8 ? 11.6 : 13.6) / (half * camera.aspect)) // phones: board edge to edge;
+    const distance = Math.max(10.7 / half, (camera.aspect < 0.8 ? 11.6 : cardMode ? 16.4 : 13.6) / (half * camera.aspect)); // phones: board edge to edge
     camera.position.copy(controls.target).add(new THREE.Vector3(0, 0.83, 0.56).multiplyScalar(distance));
     controls.minDistance = 5;
     controls.maxDistance = distance * 1.4;
@@ -400,12 +410,29 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
     const { color, horse: index, from, to, path, kick: hit } = move;
     const horse = horses[color][index];
     const target = spotOf(color, index, to);
+    if (to === YARD) return flyHome(color, index);
+    if (move.jump) {
+      dust(horse.root.position.clone(), 0.4, '#f3d98a');
+      await hop(horse, target, 3, 0.8);
+      dust(target, 0.7, '#f3d98a');
+      await squash(horse, 0.18);
+      return faceForward(color, index, to);
+    }
     const short = path[path.length - 2]; // a kicker stops one cell short to wind up
     for (const p of path.slice(0, -1)) {
       const next = spotOf(color, index, p);
       await hop(horse, next, 0.55, 0.22);
       faceForward(color, index, p);
       if (!hit || p !== short) { dust(next, 0.12); await squash(horse, 0.12); }
+    }
+    if (move.blocked) { // lunge, hit the shield, bounce back to where it came from
+      const home = spotOf(color, index, from);
+      const short_ = path.length > 1 ? spotOf(color, index, short) : home;
+      await hop(horse, target.clone().lerp(short_, 0.35).setY(0.5), 0.6, 0.3);
+      dust(target, 0.9, '#ffe27a');
+      shake = 0.4;
+      await hop(horse, home, 1.6, 0.6);
+      return faceForward(color, index, from);
     }
     if (!hit) {
       await land(horse, target, from === YARD ? 0.8 : 0.55);
@@ -422,6 +449,130 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
     numbers.visible = true;
     faceForward(color, index, to);
     faceForward(hit.color, hit.horse, YARD);
+  }
+
+  async function flyHome(color, index) {
+    const horse = horses[color][index];
+    const start = horse.root.position.clone(), home = spotOf(color, index, YARD);
+    const axis = new THREE.Vector3(1, 0, 0);
+    dust(start, 0.6, '#6b4a3a');
+    await tween(0.9, (t) => {
+      horse.root.position.lerpVectors(start, home, t);
+      horse.root.position.y = Math.sin(Math.PI * t) * 3.2;
+      horse.swing.quaternion.setFromAxisAngle(axis, t * Math.PI * 2);
+    });
+    horse.swing.quaternion.identity();
+    dust(home, 0.6);
+    faceForward(color, index, YARD);
+    await squash(horse, 0.2);
+  }
+
+  // ---- what the cards do to a horse, shown on the horse ----
+  const ICONS = {
+    shield: '🛡️', immune: '✨', royal: '👑', pass: '👻', frozen: '❄️', locked: '⛓️', swamp: '🪨', maze: '🌀',
+    nokick: '🕊️', noexit: '⛔', skip: '💤', half: '🐢', backward: '↩️', slip: '🍌', forced6: '6️⃣', bonus: '➕',
+  };
+  const iconMaps = new Map();
+  function iconMap(icon) {
+    if (!iconMaps.has(icon)) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 96;
+      const g = c.getContext('2d');
+      g.fillStyle = 'rgba(30,18,10,0.78)';
+      g.beginPath();
+      g.arc(48, 48, 44, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = '#d9b25f';
+      g.lineWidth = 5;
+      g.stroke();
+      g.font = '50px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = '#fff';
+      g.fillText(icon, 48, 52);
+      const map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      iconMaps.set(icon, map);
+    }
+    return iconMaps.get(icon);
+  }
+  const glass = (color, opacity) => new THREE.MeshStandardMaterial({ color, transparent: true, opacity, depthWrite: false, roughness: 0.15, emissive: color, emissiveIntensity: 0.45, side: THREE.DoubleSide });
+  const looks = {
+    bubble: (color) => new THREE.Mesh(new THREE.SphereGeometry(1.05, 24, 18), glass(color, 0.24)),
+    ice: () => new THREE.Mesh(new RoundedBoxGeometry(1.35, 2, 1.35, 3, 0.2), glass('#9fdcff', 0.42)),
+    chain: () => {
+      const group = new THREE.Group();
+      for (const [y, lean] of [[0.55, 0.25], [0.95, -0.25]]) {
+        const loop = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 8, 32), new THREE.MeshStandardMaterial({ color: '#8b8f96', metalness: 0.8, roughness: 0.35 }));
+        loop.position.y = y;
+        loop.rotation.set(Math.PI / 2 + lean, 0, 0);
+        group.add(loop);
+      }
+      return group;
+    },
+    mud: () => new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.16, 28), glass('#5a3d1e', 0.9)),
+    swirl: () => {
+      const group = new THREE.Group();
+      for (let i = 0; i < 3; i++) {
+        const arc = new THREE.Mesh(new THREE.TorusGeometry(0.55 + i * 0.16, 0.05, 8, 28, Math.PI * 1.3), glass('#b06bff', 0.85));
+        arc.position.y = 0.25 + i * 0.35;
+        arc.rotation.set(Math.PI / 2, 0, i * 2);
+        group.add(arc);
+      }
+      return group;
+    },
+  };
+  const AURA = {
+    shield: ['bubble', '#ffd24a', 1.05], immune: ['bubble', '#e9f6ff', 1.05], royal: ['bubble', '#c89bff', 1.05], pass: ['bubble', '#7fe3d0', 1.05],
+    frozen: ['ice', '', 1], locked: ['chain', '', 0.1], swamp: ['mud', '', 0.08], maze: ['swirl', '', 0],
+  };
+
+  // one mesh and one sprite of each kind; marks are clones, so redrawing them allocates nothing new
+  const models = new Map();
+  const model = (key, build) => {
+    if (!models.has(key)) models.set(key, build());
+    return models.get(key).clone();
+  };
+
+  /** Redraw every horse's marks from the card effects in force. */
+  function setAuras(effects) {
+    for (const { object } of auras) object.removeFromParent();
+    auras = [];
+    const marks = new Map(); // horse -> [types]
+    for (const { type, color, horse } of effects) {
+      const row = horses[color];
+      let list = horse === null ? row.filter((h) => h.root.position.y < 0.4 && !inYard(h, color)) : [row[horse]];
+      if (type === 'noexit') list = row.filter((h) => inYard(h, color));
+      if (!list.length && horse === null) list = [row[0]];
+      for (const h of list) marks.set(h, [...new Set([...(marks.get(h) ?? []), type])]);
+    }
+    for (const [horse, types] of marks) {
+      types.forEach((type, i) => {
+        const [shape, color, height] = AURA[type] ?? [];
+        if (shape) {
+          const object = model(shape + color, () => looks[shape](color));
+          object.position.y = height;
+          horse.root.add(object);
+          auras.push({ object, spin: shape === 'swirl' || shape === 'chain' ? 2 : 0, pulse: shape === 'bubble' ? 4 : 0 });
+        }
+        const icon = model(type, () => new THREE.Sprite(new THREE.SpriteMaterial({ map: iconMap(ICONS[type]), transparent: true, depthTest: false, toneMapped: false })));
+        icon.renderOrder = 9;
+        icon.scale.setScalar(0.9);
+        icon.position.set((i - (types.length - 1) / 2) * 0.82, 2.85, 0);
+        horse.root.add(icon);
+        auras.push({ object: icon });
+      });
+    }
+  }
+  const inYard = (horse, color) => {
+    const [x, z] = yardSpot(color, horses[color].indexOf(horse));
+    return Math.hypot(horse.root.position.x - x, horse.root.position.z - z) < 0.1;
+  };
+
+  /** A burst on a horse when a card touches it. */
+  function burst(color, index, good) {
+    const at = horses[color][index].root.position;
+    dust(at.clone().setY(0), 0.8, good ? '#ffe27a' : '#b0302a');
   }
 
   async function rollDice(values, side, which = [0, 1]) {
@@ -451,8 +602,8 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
     }));
   }
 
-  const setRings = (color, indexes) => {
-    horses.forEach((row, c) => row.forEach((h, i) => { h.ring.visible = c === color && indexes.includes(i); }));
+  const setRings = (targets) => {
+    horses.forEach((row, c) => row.forEach((h, i) => { h.ring.visible = targets.some((t) => t.color === c && t.horse === i); }));
   };
 
   // ring marking where the hovered choice would land
@@ -486,13 +637,14 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
       h.swing.scale.set(1, 1, 1);
       faceForward(c, i, state.pos[c][i]);
     }));
-    setRings(0, []);
+    setRings([]);
     setMarker(null);
+    setAuras([]);
     numbers.visible = true;
     badges.forEach((badge) => { badge.visible = false; });
   }
 
   const setActive = (color, on) => horses[color].forEach((h) => { h.root.visible = on; });
 
-  return { ready: Promise.all(loading), step, render, playMove, rollDice, setRings, setMarker, setActive, pickHorse, reset, wait, spendNumber };
+  return { ready: Promise.all(loading), step, render, playMove, rollDice, setRings, setMarker, setActive, pickHorse, reset, wait, spendNumber, setAuras, burst, setCardMode(on) { cardMode = on; resize(); } };
 }
