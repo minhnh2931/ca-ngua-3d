@@ -47,6 +47,12 @@ assert.deepEqual(R.rerolls([1], [2]), []);
   h.pos[0][0] = square(3);
   assert.equal(to(h, 0, 4), square(4));
   for (const die of [1, 2, 3, 5, 6]) assert.equal(to(h, 0, die), null, 'higher up only the next number');
+  // every square against every die: only the very next number moves a horse up
+  for (let at = 1 + number; at <= 6; at++) {
+    const one = R.createState();
+    one.pos[0][0] = square(at);
+    for (let die = 1; die <= 6; die++) assert.equal(to(one, 0, die), die === at + 1 ? square(die) : null, `${variant}: square ${at}, die ${die}`);
+  }
   h.pos[0][1] = R.TIP;
   assert.equal(to(h, 1, 2), square(2));
   for (const die of [3, 4, 5, 6]) assert.equal(to(h, 1, die), null, 'cannot reach or pass the horse above');
