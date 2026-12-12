@@ -73,6 +73,14 @@ export function drawClassicBoard(art) {
     g.stroke();
   }
 
+  // the compass goes back before the track, so the four junction cells stay whole
+  g.save();
+  g.beginPath();
+  g.arc(0, 0, 236, 0, Math.PI * 2);
+  g.clip();
+  g.drawImage(art, -CENTRE[0], -CENTRE[1], 1800, 1800);
+  g.restore();
+
   const circle = ([x, y], r, fill, stroke, width) => {
     g.beginPath();
     g.arc(x, y, r, 0, Math.PI * 2);
@@ -129,14 +137,7 @@ export function drawClassicBoard(art) {
       text(String(k), [x, y], 52);
     }
   }
-  g.restore();
 
-  // the compass goes back on top
-  g.setTransform(2048 / 1800, 0, 0, 2048 / 1800, 0, 0);
-  g.beginPath();
-  g.arc(...CENTRE, 236, 0, Math.PI * 2);
-  g.clip();
-  g.drawImage(art, 0, 0, 1800, 1800);
   return canvas;
 }
 
