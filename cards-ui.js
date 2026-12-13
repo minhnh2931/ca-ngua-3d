@@ -5,7 +5,7 @@ import { TINT } from './board.js';
 
 const asset = (name) => new URL(`./assets/${name}`, import.meta.url).href;
 const W = 237 * 3, H = 190 * 3; // face canvas, three times the card on the sheet
-// lettering on the sheet is broken: per sheet row, the y span of the header, title and text panels
+// much of the lettering on the sheet is broken: per sheet row, the y span of the header, title and text panels
 const PANELS = [
   [[16, 30], [119, 135], [138, 167]], [[17, 31], [120, 136], [139, 167]], [[17, 31], [119, 136], [139, 168]],
   [[18, 32], [118, 136], [136, 166]], [[16, 30], [117, 135], [136, 166]], [[15, 29], [116, 133], [136, 164]],
@@ -16,6 +16,11 @@ const ROW = [
   0, 0, 1, 2, 1, 0, 2, 2, 2, 2, 3, 4, 3, 3, 4, 5, 4, 4, 5, 5,
   3, 4, 4, 3, 5, 5, 3, 4, 4, 5, 3, 3, 4, 5, 5, 5, 5, 3, 4, 3,
 ];
+
+// the artist's lettering is kept wherever it reads correctly and says what the card does here
+const TITLE_KEPT = new Set([4, 5, 8, 11, 15, 17, 20, 22, 23, 26, 31, 32, 33, 34, 36, 39, 40, 42, 43, 44, 47, 48, 50, 51, 52, 53, 54, 56]);
+const TEXT_KEPT = new Set([11, 16, 31, 41]);
+const SWAPPED = { 2: 10, 11: 1 }; // the sheet's lettering for card 11 sits on the picture cut as card 2
 
 const image = (src) => new Promise((resolve, reject) => {
   const img = new Image();
@@ -31,7 +36,7 @@ export function createCardsUI() {
   // only card mode pays for the picture; if it cannot be had, the lettering still goes on a plain card
   const load = () => (loading ??= image(asset('cards.jpg')).then((img) => { atlas = img; }, () => { loading = null; }));
 
-  /** Card `id` as an image: the artist's card with the lettering written over. */
+  /** Card `id` as an image: the artist's card with its broken lettering written over. */
   function face(id) {
     if (faces.has(id)) return faces.get(id);
     const { good, name, text } = CARDS[id - 1];
@@ -39,7 +44,7 @@ export function createCardsUI() {
     canvas.width = W;
     canvas.height = H;
     const g = canvas.getContext('2d', { willReadFrequently: true });
-    const i = id - 1;
+    const i = SWAPPED[id] ?? id - 1;
     if (atlas) {
       const tw = atlas.width / 10, th = atlas.height / 6;
       g.drawImage(atlas, (i % 10) * tw, Math.floor(i / 10) * th, tw, th, 0, 0, W, H);
@@ -55,7 +60,10 @@ export function createCardsUI() {
     const write = (value, [x0, x1], [y0, y1], size, weight, ink, paper) => {
       const x = x0 * 3, y = y0 * 3, w = (x1 - x0) * 3, h = (y1 - y0) * 3;
       if (!paper) {
-        const [r, green, b] = g.getImageData(x + 3, y + h / 2, 1, 1).data;
+        const strip = g.getImageData(x + 3, y, 1, h).data; // the brightest pixel: a letter may reach the edge
+        let at = 0;
+        for (let k = 4; k < strip.length; k += 4) if (strip[k] + strip[k + 1] > strip[at] + strip[at + 1]) at = k;
+        const [r, green, b] = strip.slice(at, at + 3);
         paper = `rgb(${r},${green},${b})`;
       }
       g.fillStyle = paper;
@@ -79,8 +87,8 @@ export function createCardsUI() {
       lines.forEach((l, n) => g.fillText(l, x + w / 2, y + h / 2 + (n - (lines.length - 1) / 2) * size * 1.14 + 1));
     };
     write(good ? 'THẺ THƯỞNG' : 'THẺ PHẠT', [63, 180], header, 34, 800, '#2b1a0e');
-    write(name, [43, 194], title, 34, 800, '#2b1a0e');
-    write(text, [27, 212], body, 30, 600, '#2b1a0e');
+    if (!atlas || !TITLE_KEPT.has(id)) write(name, id === 59 ? [36, 201] : [43, 194], title, 34, 800, '#2b1a0e');
+    if (!atlas || !TEXT_KEPT.has(id)) write(text, [27, 212], body, 30, 600, '#2b1a0e');
     if (row === 0) write('THẺ BÀI CỜ CÁ NGỰA', [66, 172], [170, 185], 22, 700, '#f6dfa4', good ? '#4a2c14' : '#3c1614');
     const url = canvas.toDataURL('image/jpeg', 0.9);
     if (atlas) faces.set(id, url);
