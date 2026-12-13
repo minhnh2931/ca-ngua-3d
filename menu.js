@@ -40,6 +40,9 @@ export function createMenu(hasGame) {
     // a click on the darkened table closes it, the lobby excepted
     if (dialog.id !== 'lobby') dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
   }
+  // a mouse or finger tap leaves no focus behind (nor for a dialog to hand back), so space still throws;
+  // the keyboard keeps its place (detail is 0 there)
+  document.addEventListener('click', (e) => { if (e.detail) e.target.closest('button')?.blur(); }, true);
   $('lobby').addEventListener('cancel', (e) => { if (!hasGame()) e.preventDefault(); });
   $('open-lobby').onclick = () => openLobby(hasGame());
   $('open-rules').onclick = () => $('rules').showModal();

@@ -109,6 +109,7 @@ export function createRoom(game) {
       if (refused) return;
       status('Mất kết nối với chủ phòng.');
       game.closed('Chủ phòng đã thoát. Bấm Rời phòng để chơi tiếp.');
+      openLobby(true); // where that button is
     },
   };
 

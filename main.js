@@ -13,7 +13,13 @@ const $ = (id) => document.getElementById(id);
 const variant = params.get('ban') === 'custom' ? 'custom' : 'goc';
 setVariant(variant);
 const scene = createScene($('view'), { manual, classic: variant === 'goc' });
-const ui = createCardsUI();
+// the card set aside may lie over a horse the player is being asked to click
+const ui = createCardsUI((x, y) => {
+  const target = targetOfHorse(scene.pickHorse(x, y));
+  if (!target || !clickable(target)) return false;
+  clickTarget(target);
+  return true;
+});
 
 const selects = COLORS.map((color) => $(`p-${color}`));
 const preset = params.get('players')?.split(',');
@@ -257,7 +263,10 @@ async function playCard(id, cardId, extra) {
   const waiting = Object.entries({ 6: 'double', 21: 'onKick', 35: 'back', 44: 'tired', 11: 'again' }).find(([c]) => Number(c) === cardId)?.[1];
   let alive = null;
   if (added.length) alive = () => added.some((e) => state.effects.includes(e));
-  else if (waiting) alive = () => serial === turnSerial && !!flags[waiting];
+  else if (waiting) { // "Hết Sức Dừng Chân" goes on as an effect once the horse has moved
+    const drawer = turn;
+    alive = () => (serial === turnSerial && !!flags[waiting]) || state.effects.some((e) => e.card === cardId && e.color === drawer);
+  }
   ui.finish(cardId, { by: turn, on: added[0]?.color, alive });
   syncCards();
   if (hasWon(state, turn)) win();
@@ -496,7 +505,7 @@ $('roll').onclick = requestRoll;
 $('new').onclick = () => newGame();
 window.addEventListener('keydown', (e) => {
   // a focused button or an open dialog keeps the space bar to itself
-  if (e.code === 'Space' && !document.querySelector('dialog[open]') && !e.target.closest('input, button, select') && mine(turn)) { e.preventDefault(); requestRoll(); }
+  if (e.code === 'Space' && !document.querySelector('dialog[open]') && !e.target.closest('input, select') && !e.target.matches('button:focus-visible') && mine(turn)) { e.preventDefault(); requestRoll(); }
 });
 
 let previous = null;

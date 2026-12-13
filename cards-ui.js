@@ -36,7 +36,8 @@ const image = (src) => new Promise((resolve, reject) => {
   img.src = src;
 });
 
-export function createCardsUI() {
+/** `under(x, y)` takes a click meant for something beneath the drawn card, and says whether it did. */
+export function createCardsUI(under) {
   let atlas = null;
   const faces = new Map();
   let loading = null;
@@ -264,7 +265,7 @@ export function createCardsUI() {
       big?.remove();
       big = picture(id, 'big');
       big.title = 'Bấm để xem to';
-      big.onclick = () => zoom(id, 'Lá vừa bốc');
+      big.onclick = (e) => { if (!under?.(e.clientX, e.clientY)) zoom(id, 'Lá vừa bốc'); };
       root.append(big);
       if (calm.matches) return;
       const from = deck.getBoundingClientRect(), to = big.getBoundingClientRect();
