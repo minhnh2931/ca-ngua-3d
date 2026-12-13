@@ -11,7 +11,7 @@ Cả hai đi ngược chiều kim đồng hồ.
 
 ## Chế độ Thẻ bài
 
-Mở **⚙ Tùy chọn** → tích **Thẻ bài** → **Chơi mới** (hoặc thêm `?the=1` vào link). Trong phòng online, chủ phòng quyết định.
+Ở **Sảnh**, bật **Chế độ thẻ bài** → **Bắt đầu chơi** (hoặc thêm `?the=1` vào link). Bấm vào một lá để xem to; nút **Thẻ đã bốc** xem mọi lá theo từng màu, đang hiệu lực hay đã hết. Trong phòng online, chủ phòng quyết định.
 
 - Đầu mỗi lượt, đổ xúc xắc xong thì bốc 1 lá (30 Thưởng, 30 Phạt) và áp dụng trước, rồi mới đi quân. Lắc lại viên 6 không bốc thêm; lượt được thưởng thêm thì có bốc.
 - Lá cần chọn: bấm quân có vòng vàng hoặc nút dưới xúc xắc. Lá không có quân phù hợp thì vỡ luôn.
@@ -21,7 +21,7 @@ Mở **⚙ Tùy chọn** → tích **Thẻ bài** → **Chơi mới** (hoặc th
 
 ## Chơi online
 
-Mở **⚙ Tùy chọn** → **Tạo phòng online**, gửi mã 4 ký tự hoặc link mời cho bạn bè, mỗi người chọn một màu rồi chủ phòng bấm **Bắt đầu**. Ghế trống để Máy chơi hoặc cho nghỉ.
+Ở **Sảnh** → **Tạo phòng online**, gửi mã 4 ký tự hoặc link mời cho bạn bè, mỗi người chọn một màu rồi chủ phòng bấm **Bắt đầu**. Ghế trống để Máy chơi hoặc cho nghỉ.
 
 - Các máy nối thẳng với nhau bằng PeerJS, không cần đăng ký. Một số mạng (nhất là 4G) có thể không nối được.
 - Chủ phòng giữ ván: chủ phòng đóng trang là hết ván.

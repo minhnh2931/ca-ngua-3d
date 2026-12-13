@@ -2,6 +2,7 @@
 // The host decides everything; guests only ask to roll or to move and replay what the host sends back.
 import { COLORS, NAMES } from './rules.js';
 import { hostRoom, joinRoom } from './net.js';
+import { openLobby } from './menu.js';
 
 const $ = (id) => document.getElementById(id);
 const name = (color) => NAMES[COLORS[color]];
@@ -175,7 +176,7 @@ export function createRoom(game) {
 
   const invited = new URLSearchParams(location.search).get('room');
   if (invited) {
-    $('setup').open = true;
+    openLobby(false);
     $('room-code').value = invited.toUpperCase();
     enter(false, invited.toUpperCase());
   }

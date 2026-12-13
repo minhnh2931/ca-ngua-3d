@@ -23,7 +23,7 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#2b1d16');
+  scene.background = new THREE.Color('#1b2431');
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
   const controls = new OrbitControls(camera, canvas);
   controls.enablePan = false;
@@ -54,7 +54,12 @@ export function createScene(canvas, { manual = false, classic = true } = {}) {
   const wood = texture(new URL('./assets/wood.jpg', import.meta.url).href);
   wood.wrapS = wood.wrapT = THREE.RepeatWrapping;
   wood.repeat.set(3, 3);
-  const table = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ map: wood, color: '#9a8270', roughness: 0.8 }));
+  const table = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ map: wood, roughness: 0.8 }));
+  // only the grain of the wood is kept, on a cool slate that rests the eyes next to the warm board
+  table.material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      diffuseColor.rgb = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)) * vec3(0.30, 0.45, 0.66);`);
+  };
   table.rotation.x = -Math.PI / 2;
   table.position.y = -0.62;
   table.receiveShadow = true;

@@ -1,8 +1,15 @@
-// The cards on screen: the deck on the left, the card flying up, the cards still in force on the
-// right, and the shatter when one is used up. Purely visual: the game never waits on an animation here.
+// The cards on screen: the deck on the left, the card flying up, the cards still in force listed by
+// colour, the log of every card drawn, one card held up close, and the shatter when one is used up. Purely visual: the game never waits on an animation here.
 import { CARDS } from './cards.js';
-import { TINT } from './board.js';
+import { COLORS, NAMES } from './rules.js';
 
+const who = (color) => NAMES[COLORS[color]].split(' - ')[0];
+const kindOf = (id) => (CARDS[id - 1].good ? 'thưởng' : 'phạt');
+const node = (tag, props = {}, ...children) => {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...children);
+  return el;
+};
 const asset = (name) => new URL(`./assets/${name}`, import.meta.url).href;
 const W = 237 * 3, H = 190 * 3; // face canvas, three times the card on the sheet
 // much of the lettering on the sheet is broken: per sheet row, the y span of the header, title and text panels
@@ -95,31 +102,96 @@ export function createCardsUI() {
     return url;
   }
 
-  const root = document.createElement('div');
-  root.id = 'cards';
-  root.hidden = true;
-  root.innerHTML = '<div id="deck"><i></i><i></i><i></i><b></b></div><div id="tray"></div>';
+  const $ = (id) => document.getElementById(id);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const root = node('div', { id: 'cards', hidden: true, innerHTML: '<div id="deck"><i></i><i></i><i></i><b></b></div>' });
   document.body.append(root);
-  const deck = root.querySelector('#deck'), tray = root.querySelector('#tray'), count = deck.querySelector('b');
+  const deck = root.querySelector('#deck'), count = deck.querySelector('b');
   deck.querySelectorAll('i').forEach((i) => { i.style.backgroundImage = `url(${asset('card_back.png')})`; });
+  const tray = node('div', { id: 'tray', hidden: true });
+  $('side').append(tray);
 
-  let big = null;      // the card held up in the middle
-  let entries = [];    // {el, alive()} cards still in force
+  let big = null;    // the card held up in the middle
+  let log = [];      // every card drawn: {id, by, on, alive, el, note}; alive is null once it is over
+  let tab = null;    // the colour the log shows, null for all of them
 
-  const element = (id, className) => {
-    const el = document.createElement('div');
-    el.className = `card ${className}`;
+  const picture = (id, className = '') => {
+    const el = node('div', { className: `card ${className}` });
     el.style.backgroundImage = `url(${face(id)})`;
-    el.title = `${CARDS[id - 1].name}: ${CARDS[id - 1].text}`;
     return el;
   };
+  const status = (entry) => `${who(entry.by)} bốc · ${entry.note ?? (entry.alive ? 'Đang hiệu lực' : 'Đã hết hiệu lực')}`;
 
-  // from where it stands now to where `el` ends up after `change`
-  const glide = (el, change, duration = 450) => {
-    const from = el.getBoundingClientRect();
-    change();
+  /** One card big enough to read. */
+  function zoom(id, note) {
+    const { name, text } = CARDS[id - 1];
+    $('zoom-face').style.backgroundImage = `url(${face(id)})`;
+    $('zoom-face').setAttribute('aria-label', name);
+    $('zoom-name').textContent = `${name} (thẻ ${kindOf(id)})`;
+    $('zoom-text').textContent = text;
+    $('zoom-status').textContent = note;
+    if (!$('zoom').open) $('zoom').showModal();
+  }
+
+  const item = (entry) => {
+    const whose = node('i', { textContent: who(entry.by) });
+    whose.dataset.color = COLORS[entry.by];
+    const helps = entry.on !== entry.by ? ` cho ${who(entry.on)}` : '';
+    return node('button', { className: 'entry', onclick: () => zoom(entry.id, status(entry)) },
+      picture(entry.id),
+      node('b', { textContent: CARDS[entry.id - 1].name }),
+      node('small', {}, `Thẻ ${kindOf(entry.id)} · `, whose, ` bốc${helps}${entry.note ? ` · ${entry.note}` : ''}`));
+  };
+
+  function drawLog() {
+    const of = (color) => log.filter((e) => color === null || e.by === color || e.on === color);
+    $('log-count').textContent = log.length;
+    if (!$('log').open) return;
+    $('log-tabs').replaceChildren(...[null, 0, 1, 2, 3].map((color) => {
+      const button = node('button', { onclick: () => { tab = color; drawLog(); } });
+      if (color !== null) {
+        button.dataset.color = COLORS[color];
+        button.append(node('i', { className: 'dot' }));
+      }
+      const all = of(color), good = all.filter((e) => CARDS[e.id - 1].good).length;
+      button.append(color === null ? 'Tất cả' : who(color), node('small', { textContent: `${good} thưởng, ${all.length - good} phạt` }));
+      button.setAttribute('aria-pressed', color === tab);
+      return button;
+    }));
+    const newest = of(tab).reverse();
+    const part = (title, list, empty) => [
+      node('h3', { textContent: `${title} (${list.length})` }),
+      list.length ? node('div', { className: 'grid' }, ...list.map(item)) : node('p', { textContent: empty }),
+    ];
+    $('log-body').replaceChildren(
+      ...part('Đang hiệu lực', newest.filter((e) => e.alive), 'Không có lá nào đang duy trì'),
+      ...part('Đã hết hiệu lực', newest.filter((e) => !e.alive), 'Chưa có lá nào'));
+  }
+  $('open-log').onclick = () => { $('log').showModal(); drawLog(); };
+
+  // cards in force, one block per colour they act on
+  function hold(entry) {
+    const color = COLORS[entry.on];
+    let section = tray.querySelector(`[data-color=${color}]`);
+    if (!section) {
+      section = node('section', {}, node('h2', {}, node('i', { className: 'dot' }), who(entry.on)));
+      section.dataset.color = color;
+      tray.append(section);
+    }
+    const { name, text } = CARDS[entry.id - 1];
+    const note = `Thẻ ${kindOf(entry.id)}${entry.on !== entry.by ? ` · ${who(entry.by)} bốc` : ''}`;
+    entry.el = node('button', { className: 'held', title: `${name}: ${text}`, onclick: () => zoom(entry.id, status(entry)) },
+      picture(entry.id),
+      node('span', {}, node('b', { textContent: name }), node('small', { textContent: note })));
+    entry.el.setAttribute('aria-label', `${who(entry.on)}: ${name}, ${note}`);
+    section.append(entry.el);
+    return entry.el.firstChild;
+  }
+
+  // from where it stood (`from`) to where `el` is now
+  const glide = (el, from, duration = 450) => {
     const to = el.getBoundingClientRect();
-    if (!from.width || !to.width) return;
+    if (!from.width || !to.width || calm.matches) return;
     const dx = from.left + from.width / 2 - to.left - to.width / 2;
     const dy = from.top + from.height / 2 - to.top - to.height / 2;
     el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width})` }, { transform: 'none' }],
@@ -130,7 +202,7 @@ export function createCardsUI() {
   function shatter(el) {
     const box = el.getBoundingClientRect();
     el.remove();
-    if (!box.width || document.hidden) return; // a hidden tab never ends the animations
+    if (!box.width || document.hidden || calm.matches) return; // a hidden tab never ends the animations
     const cols = 4, rows = 3;
     const points = [];
     for (let r = 0; r <= rows; r++) {
@@ -175,19 +247,26 @@ export function createCardsUI() {
     shatter,
     setOn(on) {
       root.hidden = !on;
+      tray.hidden = !on;
+      $('open-log').hidden = !on;
       if (on) load();
       document.body.classList.toggle('with-cards', on);
       big?.remove();
       big = null;
-      entries = [];
+      log = [];
+      tab = null;
       tray.replaceChildren();
+      drawLog();
     },
     setCount(n) { count.textContent = n; },
     /** A card leaves the deck and is held up in the middle of the screen. */
     reveal(id) {
       big?.remove();
-      big = element(id, 'big');
+      big = picture(id, 'big');
+      big.title = 'Bấm để xem to';
+      big.onclick = () => zoom(id, 'Lá vừa bốc');
       root.append(big);
+      if (calm.matches) return;
       const from = deck.getBoundingClientRect(), to = big.getBoundingClientRect();
       const dx = from.left + from.width / 2 - to.left - to.width / 2, dy = from.top + from.height / 2 - to.top - to.height / 2;
       big.animate([
@@ -197,27 +276,44 @@ export function createCardsUI() {
       ], { duration: 650, easing: 'ease-out' });
     },
     /** Make room while the player picks a horse. */
-    aside() { if (big) glide(big, () => big.classList.add('aside'), 350); },
-    /** The held card goes to the right while `alive()` is true, otherwise it breaks now. */
-    finish(alive, color) {
+    aside() {
+      if (!big || big.classList.contains('aside')) return;
+      const from = big.getBoundingClientRect();
+      big.classList.add('aside');
+      glide(big, from, 350);
+    },
+    /**
+     * The held card joins the list of colour `on` while `alive()` is true, otherwise it breaks now.
+     * Either way it is written in the log under the colour `by` that drew it.
+     */
+    finish(id, { by, on = by, alive = null, note }) {
       const el = big;
       big = null;
-      if (!el) return;
-      if (!alive?.()) return void shatter(el);
-      glide(el, () => {
-        el.className = 'card held';
-        el.style.borderColor = TINT[color];
-        tray.prepend(el);
-      }, 600);
-      entries.push({ el, alive });
+      const entry = { id, by, on, alive: alive?.() ? alive : null, el: null, note };
+      log.push(entry);
+      if (el && entry.alive) {
+        const from = el.getBoundingClientRect();
+        el.remove();
+        glide(hold(entry), from, 600);
+      } else if (el) shatter(el);
+      drawLog();
     },
     /** Shatter every card whose effect has run out. */
     sync() {
-      entries = entries.filter(({ el, alive }) => {
-        if (alive()) return true;
-        shatter(el);
-        return false;
-      });
+      let changed = false;
+      for (const entry of log) {
+        if (!entry.alive || entry.alive()) continue;
+        entry.alive = null;
+        changed = true;
+        const { el } = entry;
+        if (!el) continue;
+        const section = el.parentElement;
+        shatter(el.firstChild);
+        el.remove();
+        if (!section.querySelector('.held')) section.remove();
+        entry.el = null;
+      }
+      if (changed) drawLog();
     },
   };
 }

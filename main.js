@@ -1,10 +1,11 @@
-// Turn flow and HUD. URL: ?players=human,ai,ai,off &the=1 (card mode)
-// &manual=1 (the clock only moves via window.game.advance).
+// Turn flow and HUD. URL: ?players=human,ai,ai,off &the=1 (card mode) &choi=1 (skip the lobby)
+// &manual=1 (the clock only moves via window.game.advance, no lobby).
 import { COLORS, NAMES, setVariant, nextColor, createState, rerolls, legalMoves, applyMove, hasWon, chooseMove, effectOn } from './rules.js';
 import { CARDS, shuffled, turnFlags, cardOptions, applyOption, afterMove, beginTurn, endTurn, bendDice, chooseOption } from './cards.js';
 import { createScene } from './scene.js';
 import { createCardsUI } from './cards-ui.js';
 import { createRoom } from './room.js';
+import { createMenu, openLobby } from './menu.js';
 
 const params = new URLSearchParams(location.search);
 const manual = params.get('manual') === '1';
@@ -71,7 +72,7 @@ function hud() {
   $('roll').hidden = !(phase === 'roll' && mine(turn));
   $('you').hidden = !online;
   if (online) $('you').textContent = `Bạn: ${online.color === null ? 'xem' : name(online.color)}`;
-  $('roll').textContent = rolling.length < 2 ? '🎲 Lắc lại viên 6' : '🎲 Đổ xúc xắc';
+  $('roll').textContent = rolling.length < 2 ? 'Lắc lại viên 6' : 'Đổ xúc xắc';
   if (phase !== 'choose') $('choices').replaceChildren();
   chips.forEach((chip, i) => {
     const value = dice[i];
@@ -225,7 +226,7 @@ async function playCard(id, cardId, extra) {
   const options = cardOptions(state, turn, cardId, { dice, active: active(), extra });
   if (!options.length) {
     say(`"${card.name}": không có quân phù hợp, lá bài vỡ.`);
-    ui.finish(null, turn);
+    ui.finish(cardId, { by: turn, note: 'Không dùng được' });
     await scene.wait(1);
     return;
   }
@@ -257,7 +258,7 @@ async function playCard(id, cardId, extra) {
   let alive = null;
   if (added.length) alive = () => added.some((e) => state.effects.includes(e));
   else if (waiting) alive = () => serial === turnSerial && !!flags[waiting];
-  ui.finish(alive, turn);
+  ui.finish(cardId, { by: turn, on: added[0]?.color, alive });
   syncCards();
   if (hasWon(state, turn)) win();
   else await scene.wait(0.6);
@@ -281,7 +282,7 @@ function win() {
   choosing = null;
   hud();
   scene.setRings([]);
-  say(`${name(turn)} thắng!`);
+  say(`${name(turn)} thắng! Mở Sảnh để chơi ván mới.`);
   room.over();
 }
 
@@ -447,7 +448,7 @@ function pump() {
 }
 
 function newGame(seats, cards = $('cards-mode').checked) {
-  $('setup').open = false;
+  $('lobby').close();
   if (!seats && selects.every((s) => s.value === 'off')) selects[0].value = 'human';
   kinds = seats ?? selects.map((s) => s.value);
   inbox.length = 0;
@@ -494,7 +495,8 @@ $('view').addEventListener('pointermove', (e) => {
 $('roll').onclick = requestRoll;
 $('new').onclick = () => newGame();
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Space' && e.target.tagName !== 'INPUT' && mine(turn)) { e.preventDefault(); requestRoll(); }
+  // a focused button or an open dialog keeps the space bar to itself
+  if (e.code === 'Space' && !document.querySelector('dialog[open]') && !e.target.closest('input, button, select') && mine(turn)) { e.preventDefault(); requestRoll(); }
 });
 
 let previous = null;
@@ -579,8 +581,27 @@ window.game = {
   advance,
 };
 
+// the board set up and waiting behind the lobby
+function idle() {
+  phase = 'lobby';
+  kinds = [];
+  state = createState();
+  turn = 0;
+  dice = [];
+  moves = [];
+  rolling = [];
+  scene.reset(state);
+  hud();
+  $('turn').textContent = 'Chưa bắt đầu';
+  delete $('turn').dataset.color;
+}
+
 await scene.ready;
-newGame();
+const direct = manual || params.get('choi') === '1';
+if (direct) newGame();
+else idle();
+createMenu(() => phase !== 'lobby');
+if (!direct) openLobby(false);
 room = createRoom(table);
 requestAnimationFrame(frame);
 window.game.ready = true;
